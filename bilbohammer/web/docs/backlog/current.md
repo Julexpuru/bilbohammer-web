@@ -4,6 +4,7 @@ Estado operativo actual del backlog.
 
 ## Foco actual
 
+- `BH-022 - eventos narrativos`: primera versión en desarrollo; revisar el resultado y validar antes de decidir los siguientes detalles del mapa y de la campaña.
 - `BH-011 - bot de Telegram para reportar partidas` queda en prioridad P3: el flujo guiado está implementado; las pruebas reales y el pulido de textos/presentación se retomarán cuando aporte más valor.
 - `BH-010 - gestión integral de liga 40K desde eventos` queda mayoritariamente completada en primera fase: modelo competitivo, inscripciones con cierre, preparación previa, reportes revisables, partidas aprobadas y proyecciones calculadas. Visualización y refinado de tablas se retomarán después de pulir el envío de partidas.
 - El frente principal de `juego organizado` se considera cerrado en alcance funcional principal.

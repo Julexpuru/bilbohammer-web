@@ -49,12 +49,13 @@ function useDebounced<T>(value: T, delay = 350) {
   return v;
 }
 
-const ALL_TYPES = ["TOURNAMENT", "LEAGUE", "WORKSHOP", "SOCIAL"] as const;
+const ALL_TYPES = ["TOURNAMENT", "LEAGUE", "WORKSHOP", "SOCIAL", "NARRATIVE"] as const;
 const TYPE_LABEL: Record<(typeof ALL_TYPES)[number], string> = {
   TOURNAMENT: "Torneo",
   LEAGUE: "Liga",
   WORKSHOP: "Taller",
   SOCIAL: "Social",
+  NARRATIVE: "Narrativo",
 };
 
 const currencyFormatter = new Intl.NumberFormat("es-ES", {

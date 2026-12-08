@@ -105,6 +105,11 @@ export default function ReportReviewForms({
       <details className="rounded-2xl border border-white/10 bg-black/10 p-4">
         <summary className="cursor-pointer text-sm font-semibold text-white">Corregir reporte</summary>
         <form
+          key={JSON.stringify([
+            reportId, kind, playedAt, roundNumber, notes, firstRegistrationId, secondRegistrationId,
+            firstFaction, secondFaction, firstScore, secondScore, firstOutcome,
+          ])}
+          autoComplete="off"
           action={(formData) => runAction(formData, updateCompetitiveReportAction, setUpdateState, startUpdateTransition)}
           className="mt-4 space-y-4"
         >

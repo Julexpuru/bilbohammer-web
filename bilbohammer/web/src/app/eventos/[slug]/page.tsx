@@ -34,6 +34,7 @@ const typeLabels: Record<string, string> = {
   TOURNAMENT: "Torneo",
   LEAGUE: "Liga",
   WORKSHOP: "Workshop",
+  NARRATIVE: "Narrativo",
   OTHER: "Otro",
 };
 
@@ -364,6 +365,9 @@ export default async function EventDetailPage({
   const baseHref = `/eventos/${canonicalSlug}`;
   const manageButtons = (
     <div className="flex flex-wrap justify-end gap-2">
+      {event.type === "NARRATIVE" && (
+        <Link href={`/eventos/${canonicalSlug}/narrativa`} className="rounded-full border border-amber-300/30 bg-amber-500/10 px-5 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-amber-100 hover:bg-amber-500/20">Campaña narrativa</Link>
+      )}
       <Link
         href={`/eventos/${canonicalSlug}/competitivo`}
         className="rounded-full border border-sky-300/30 bg-sky-500/10 px-5 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-sky-100 transition hover:bg-sky-500/20"

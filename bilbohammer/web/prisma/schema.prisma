@@ -40,6 +40,7 @@ enum EventType {
   TOURNAMENT
   LEAGUE
   WORKSHOP
+  NARRATIVE
   OTHER
 }
 
@@ -449,6 +450,46 @@ model Event {
   competitiveSettings          CompetitiveEventSettings?
   competitiveSettingsAuditLogs CompetitiveEventSettingsAuditLog[]
   tableBlocks                  TableBlock[]
+  narrative                    NarrativeCampaign?
+}
+
+model NarrativeCampaign {
+  eventId       String @id
+  showChapters  Boolean @default(true)
+  showGenerals  Boolean @default(true)
+  showMap       Boolean @default(false)
+  introduction  String? @db.Text
+  mapImageUrl   String?
+  event         Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  chapters      NarrativeChapter[]
+  generals      NarrativeGeneral[]
+}
+
+model NarrativeChapter {
+  id        String @id @default(cuid())
+  eventId   String
+  title     String
+  body      String @db.Text
+  position  Int @default(0)
+  published Boolean @default(false)
+  campaign  NarrativeCampaign @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  @@index([eventId, position])
+}
+
+model NarrativeGeneral {
+  id             String @id @default(cuid())
+  eventId        String
+  registrationId String?
+  name           String
+  faction        String?
+  imageUrl       String?
+  background     String? @db.Text
+  evolution      String? @db.Text
+  mapX           Float?
+  mapY           Float?
+  campaign       NarrativeCampaign @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  registration   EventRegistration? @relation(fields: [registrationId], references: [id], onDelete: SetNull)
+  @@index([eventId])
 }
 
 model Notification {
@@ -1020,6 +1061,7 @@ model EventRegistration {
   event      Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
   user       User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   reviewedBy User? @relation("EventRegistrationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  narrativeGenerals NarrativeGeneral[]
 
   @@unique([eventId, userId])
   @@index([eventId, status])

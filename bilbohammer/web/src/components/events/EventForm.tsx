@@ -260,6 +260,7 @@ const EVENT_TYPE_OPTIONS: { value: EventType; label: string }[] = [
   { value: "TOURNAMENT", label: "Torneo" },
   { value: "LEAGUE", label: "Liga" },
   { value: "WORKSHOP", label: "Workshop" },
+  { value: "NARRATIVE", label: "Narrativo" },
   { value: "OTHER", label: "Otro" },
 ];
 

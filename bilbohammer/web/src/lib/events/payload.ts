@@ -103,6 +103,7 @@ const EVENT_TYPE_TAG_LABELS: Record<EventType, string> = {
   TOURNAMENT: "Torneo",
   LEAGUE: "Liga",
   WORKSHOP: "Workshop",
+  NARRATIVE: "Narrativo",
   OTHER: "Otro",
 };
 

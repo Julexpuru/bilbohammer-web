@@ -10,6 +10,7 @@ Captura rapida de ideas todavia no refinadas.
 
 ## Entradas
 
+- [ ] Convertido en `BH-022`: eventos narrativos modulares con capítulos, generales, galería y mapa de campaña.
 - [ ] Convertido en `BH-008`: vista publica de mesa por QR con informacion de juego, escenografia, layout y calendario diario.
 - [x] Cerrado como `BH-001`: se elimina el placeholder de `/admin`.
 - [ ] Convertido en `BH-002`: definir alcance de gestion documental.
