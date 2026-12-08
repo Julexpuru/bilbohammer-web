@@ -323,6 +323,7 @@ export default async function EventCompetitiveSheetsPage({
     select: {
       id: true,
       title: true,
+      type: true,
       game: { select: { name: true, slug: true } },
       registrations: {
         where: { status: { not: EventRegistrationStatus.CANCELLED } },
@@ -331,7 +332,7 @@ export default async function EventCompetitiveSheetsPage({
     },
   });
 
-  if (!event) {
+  if (!event || (event.type !== "LEAGUE" && event.type !== "TOURNAMENT")) {
     notFound();
   }
 

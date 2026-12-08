@@ -99,7 +99,7 @@ export default function EventRegistrationsPanel({
       [...registrations].sort((a, b) => {
         const byStatus = registrationSortValue(a.status) - registrationSortValue(b.status);
         if (byStatus !== 0) return byStatus;
-        return a.playerName.localeCompare(b.playerName, "es");
+        return (a.user?.nick?.trim() || a.playerName).localeCompare(b.user?.nick?.trim() || b.playerName, "es");
       }),
     [registrations],
   );
@@ -332,8 +332,10 @@ export default function EventRegistrationsPanel({
                   <div className="space-y-3">
                     <div className="grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_150px_auto_auto]">
                     <input
-                      value={draft.playerName}
+                      value={registration.user?.nick?.trim() || draft.playerName}
                       onChange={(event) => updateDraft(registration.id, { playerName: event.target.value })}
+                      readOnly={Boolean(registration.user?.nick?.trim())}
+                      aria-label={registration.user?.nick?.trim() ? "Nick del participante" : "Nombre del participante"}
                       className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
                     />
                     <input
@@ -392,15 +394,16 @@ export default function EventRegistrationsPanel({
                         </p>
                       </div>
                     ) : (
-                      <p className="text-xs text-[var(--muted)]">
-                        Vinculado a {registration.user?.nick ?? registration.user?.name ?? registration.user?.email ?? `usuario ${registration.userId}`}.
-                      </p>
+                      <div className="text-xs text-[var(--muted)]">
+                        <p>Vinculado a {registration.user?.name?.trim() || registration.playerName || registration.user?.email || `usuario ${registration.userId}`}.</p>
+                        {registration.user?.nick?.trim() && <label className="mt-2 block">Nombre de la inscripción <input value={draft.playerName} onChange={(event) => updateDraft(registration.id, { playerName: event.target.value })} className="ml-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white" /></label>}
+                      </div>
                     )}
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="font-semibold text-white">{registration.playerName}</p>
+                      <p className="font-semibold text-white">{registration.user?.nick?.trim() || registration.playerName}</p>
                       {registration.factionLabel && (
                         <p className="text-sm text-[var(--muted)]">{registration.factionLabel}</p>
                       )}
@@ -422,7 +425,7 @@ export default function EventRegistrationsPanel({
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_150px_auto]">
             <div className="relative">
               <input
-                value={selectedMember ? selectedMember.name : search || newName}
+                value={selectedMember ? selectedMember.nick || selectedMember.name : search || newName}
                 onChange={(event) => {
                   setSelectedMember(null);
                   setSearch(event.target.value);

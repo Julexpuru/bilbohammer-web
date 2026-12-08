@@ -382,12 +382,13 @@ export default async function EventCompetitiveReportsPage({
   const eventId = extractEventIdFromSlug(params.slug);
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { id: true, title: true },
+    select: { id: true, title: true, type: true },
   });
 
   if (!event) {
     notFound();
   }
+  if (event.type === "NARRATIVE") notFound();
 
   const canEdit = await userCanEditEvent(session, event.id);
   if (!canEdit) {

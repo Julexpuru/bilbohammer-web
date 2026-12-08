@@ -26,7 +26,7 @@ async function context(form: FormData) {
 }
 function refresh(form: FormData) {
   const slug = value(form, "slug");
-  if (/^[a-zA-Z0-9-]+$/.test(slug)) revalidatePath(`/eventos/${slug}/narrativa`);
+  if (/^[a-zA-Z0-9-]+$/.test(slug)) revalidatePath(`/eventos/${slug}`);
 }
 
 export async function saveCampaign(form: FormData) {

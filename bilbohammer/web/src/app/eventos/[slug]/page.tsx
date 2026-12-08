@@ -11,6 +11,7 @@ import { canAcceptRegistrations, resolveSessionUserId } from "@/lib/event-regist
 import { findArticleById } from "@/lib/novedades-repository";
 import { buildEventSlug, extractEventIdFromSlug } from "@/lib/events/slug";
 import { getComputedEventStatus } from "@/lib/events/status";
+import NarrativeContent from "./narrativa/NarrativeContent";
 
 type Params = {
   slug: string;
@@ -20,7 +21,7 @@ type SearchParams = {
   tab?: string;
 };
 
-type TabId = "descripcion" | "archivos" | "clasificacion" | "cronica" | "galeria" | "ubicacion";
+type TabId = "descripcion" | "archivos" | "clasificacion" | "cronica" | "galeria" | "ubicacion" | "campana" | "capitulos" | "generales" | "mapa";
 type HeroInfoItem = {
   key: string;
   label: string;
@@ -124,6 +125,7 @@ export default async function EventDetailPage({
       },
       galleryImages: true,
       album: { include: { images: true } },
+      narrative: true,
     },
   });
 
@@ -221,6 +223,10 @@ export default async function EventDetailPage({
         ((event.showAttachments && visibleAttachments.length > 0) ||
           (event.showLinks && visibleLinks.length > 0)),
     },
+    { id: "campana", label: "Campaña", enabled: event.type === "NARRATIVE" },
+    { id: "capitulos", label: "Capítulos", enabled: event.type === "NARRATIVE" && (event.narrative?.showChapters ?? true) },
+    { id: "generales", label: "Generales", enabled: event.type === "NARRATIVE" && (event.narrative?.showGenerals ?? true) },
+    { id: "mapa", label: "Mapa de campaña", enabled: event.type === "NARRATIVE" && (event.narrative?.showMap ?? false) },
     {
       id: "clasificacion",
       label: "Clasificacion",
@@ -365,23 +371,22 @@ export default async function EventDetailPage({
   const baseHref = `/eventos/${canonicalSlug}`;
   const manageButtons = (
     <div className="flex flex-wrap justify-end gap-2">
-      {event.type === "NARRATIVE" && (
-        <Link href={`/eventos/${canonicalSlug}/narrativa`} className="rounded-full border border-amber-300/30 bg-amber-500/10 px-5 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-amber-100 hover:bg-amber-500/20">Campaña narrativa</Link>
-      )}
+      {(event.type === "LEAGUE" || event.type === "TOURNAMENT") && (
       <Link
         href={`/eventos/${canonicalSlug}/competitivo`}
         className="rounded-full border border-sky-300/30 bg-sky-500/10 px-5 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-sky-100 transition hover:bg-sky-500/20"
       >
         Datos competitivos
       </Link>
+      )}
       {canManage && (
         <>
-        <Link
+        {event.type !== "NARRATIVE" && <Link
           href={`/eventos/${canonicalSlug}/reportes`}
           className="rounded-full border border-amber-300/30 bg-amber-500/10 px-5 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-amber-100 transition hover:bg-amber-500/20"
         >
           Revisar reportes
-        </Link>
+        </Link>}
         <Link
           href={`/eventos/${canonicalSlug}/editar`}
           className="rounded-full border border-white/20 px-5 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-white transition hover:bg-white/10"
@@ -527,6 +532,7 @@ export default async function EventDetailPage({
       )}
 
       <section className="space-y-6 rounded-3xl border border-white/10 bg-black/20 p-6 shadow-lg">
+        {(activeTab === "campana" || activeTab === "capitulos" || activeTab === "generales" || activeTab === "mapa") && <NarrativeContent slug={canonicalSlug} section={activeTab} />}
         {!activeTab && (
           <p className="text-sm text-[var(--muted)]">
             El organizador ha ocultado temporalmente los bloques de contenido de este evento.

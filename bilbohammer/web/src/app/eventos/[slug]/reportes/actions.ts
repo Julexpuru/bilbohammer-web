@@ -101,10 +101,10 @@ function parsePlayedAt(value: string) {
 async function loadReviewContext(eventId: string, reportId: string): Promise<ReviewContext> {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { id: true, title: true },
+    select: { id: true, title: true, type: true },
   });
 
-  if (!event) {
+  if (!event || event.type === "NARRATIVE") {
     throw new Error("Evento no encontrado.");
   }
 
@@ -271,9 +271,9 @@ export async function updateCompetitiveReportOptionsAction(formData: FormData) {
 
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { id: true, title: true },
+    select: { id: true, title: true, type: true },
   });
-  if (!event) {
+  if (!event || event.type === "NARRATIVE") {
     throw new Error("Evento no encontrado.");
   }
 

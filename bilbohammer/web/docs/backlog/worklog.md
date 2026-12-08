@@ -4,6 +4,7 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-08
 
+- Se integran los módulos narrativos en las pestañas del evento, se restringen los accesos competitivos según el tipo y se muestra el nick primero en la gestión de participantes (`BH-022`).
 - Se inicia `BH-022`: nuevo tipo Narrativo, campaña con capítulos y generales, y mapa inicial con marcadores; quedan pendientes validación y refinamientos documentados en la tarea.
 - Se registra y corrige `BH-021`: el formulario de revisión de reportes desactiva el autocompletado y se reinicializa al cambiar los datos guardados. Queda pendiente comprobarlo en el navegador donde se observó el fallo.
 
