@@ -2,6 +2,10 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2026-12-11
+
+- Se integran las partidas narrativas en la ficha del evento, con botón superior de registro y acceso de organización a la revisión (`BH-024`).
+
 ## 2026-12-10
 
 - Se analizan las bases y el roster de Path to Glory para `BH-024`: se identifican progresión, privacidad, partidas repetibles, sendas y anexos pendientes. Se corrige el registro de partidas de terceros por organización con aprobación atómica (`BH-025`).

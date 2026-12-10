@@ -9,7 +9,7 @@ import { UserNotificationType } from "@prisma/client";
 import { buildEventSlug } from "@/lib/events/slug";
 
 const str = (f: FormData, key: string) => String(f.get(key) ?? "").trim();
-const refresh = (slug: string) => { if (/^[a-zA-Z0-9-]+$/.test(slug)) revalidatePath(`/eventos/${slug}/ptg`, "layout"); };
+const refresh = (slug: string) => { if (/^[a-zA-Z0-9-]+$/.test(slug)) { revalidatePath(`/eventos/${slug}`); revalidatePath(`/eventos/${slug}/ptg`, "layout"); } };
 
 export async function saveRoster(form: FormData) {
   const eventId = str(form, "eventId"), registrationId = str(form, "registrationId");
