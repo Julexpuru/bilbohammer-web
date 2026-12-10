@@ -57,12 +57,12 @@ export default async function NarrativeContent({ slug: inputSlug, section }: { s
       {canManage && <details className={card}><summary className="cursor-pointer">Añadir capítulo</summary>{chapterForm()}</details>}
     </section>}
     {section === "generales" && (campaign?.showGenerals ?? true) && <section className="space-y-4"><h2 className="text-xl font-semibold">Generales</h2>
-      {generals.map((general) => { const owns = userId != null && general.registration?.userId === userId && general.registration.status !== "CANCELLED"; return <article key={general.id} className={card}>
-        {general.imageUrl && <img src={general.imageUrl} alt={`Retrato de ${general.name}`} className="h-28 w-28 rounded-full object-cover" />}
-        <h3 className="text-lg font-semibold">{general.name}</h3>{general.faction && <p>{general.faction}</p>}{general.background && <><h4 className="font-semibold">Trasfondo</h4><p className="whitespace-pre-wrap">{general.background}</p></>}{general.evolution && <><h4 className="font-semibold">Evolución</h4><p className="whitespace-pre-wrap">{general.evolution}</p></>}
+      <div className="grid items-start gap-4 sm:grid-cols-2">{generals.map((general) => { const owns = userId != null && general.registration?.userId === userId && general.registration.status !== "CANCELLED"; return <details key={general.id} className={card}>
+        <summary className="cursor-pointer list-none"><span className="flex items-center gap-4">{general.imageUrl && <img src={general.imageUrl} alt={`Retrato de ${general.name}`} className="h-20 w-20 rounded-full object-cover" />}<span><span className="block text-lg font-semibold">{general.name}</span>{general.faction && <span className="block text-sm">{general.faction}</span>}<span className="text-sm text-[var(--muted)]">Ver detalle</span></span></span></summary>
+        {general.background && <><h4 className="font-semibold">Trasfondo</h4><p className="whitespace-pre-wrap">{general.background}</p></>}{general.evolution && <><h4 className="font-semibold">Evolución</h4><p className="whitespace-pre-wrap">{general.evolution}</p></>}
         {(canManage || owns) && <details><summary className="cursor-pointer">Editar general</summary>{generalForm(general)}</details>}
         {canManage && <form action={deleteGeneral}>{hidden}<input type="hidden" name="id" value={general.id} /><button className={button}>Eliminar general</button></form>}
-      </article>; })}
+      </details>; })}</div>
       {canManage && <details className={card}><summary className="cursor-pointer">Añadir general</summary>{generalForm()}</details>}
     </section>}
     {section === "mapa" && campaign?.showMap && <section className={card}><h2 className="text-xl font-semibold">Mapa de campaña</h2>

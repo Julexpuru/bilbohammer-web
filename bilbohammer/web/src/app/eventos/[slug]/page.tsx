@@ -530,6 +530,7 @@ export default async function EventDetailPage({
               </Link>
             );
           })}
+          {event.format === "PATH_TO_GLORY_BLIGHTED_WILDS" && (canManage || activeRegistrations.some((registration) => registration.userId === currentUserId && currentUserId != null)) && <><Link href={`${baseHref}/ptg`} className="rounded-full border border-white/10 px-4 py-2 text-xs uppercase tracking-[0.3em] text-[var(--muted)] hover:border-white/40 hover:text-white">Army roster</Link><Link href={`${baseHref}/ptg/partidas`} className="rounded-full border border-white/10 px-4 py-2 text-xs uppercase tracking-[0.3em] text-[var(--muted)] hover:border-white/40 hover:text-white">Partidas narrativas</Link></>}
         </nav>
       )}
 

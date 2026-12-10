@@ -36,6 +36,9 @@ function FeedbackBanner({ searchParams }: { searchParams?: SearchParams }) {
       </div>
     );
   }
+  if (searchParams?.feedback === "approved") {
+    return <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">Partida registrada y aprobada.</div>;
+  }
   return null;
 }
 
@@ -123,7 +126,7 @@ export default async function SubmitCompetitiveReportPage({
           <div className="space-y-2">
             <h1 className="text-3xl font-semibold text-white">Enviar resultado</h1>
             <p className="text-sm leading-relaxed text-[var(--muted)]">
-              {event.title}. El resultado quedará pendiente hasta que la organización lo revise.
+              {event.title}. {canManage ? "Los resultados de otros jugadores se aprueban al registrarlos; tus propias partidas requieren revisión." : "El resultado quedará pendiente hasta que la organización lo revise."}
             </p>
           </div>
           <Link

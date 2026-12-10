@@ -1,0 +1,47 @@
+# BH-024 - Path to Glory: Blighted Wilds
+
+Estado: in_progress
+Tipo: feature
+Prioridad: P2
+Área: eventos
+Owner: shared
+Origen: bases y roster de ejemplo facilitados por el usuario
+Última actualización: 2026-12-10
+
+## Alcance analizado
+
+- Formato Narrativo + Age of Sigmar ya disponible. Reutilizar información del evento, capítulos, generales, galería e inscripciones; no crear clasificación competitiva.
+- Descripción y recursos: bases editables y documentos anexos gestionados por organización; capítulos para avance de la historia.
+- Generales: cuadrícula y ficha pública de solo lectura con campos explícitamente publicados; el resto del roster permanece privado. Evitar exponer datos privados a través de API, HTML o URL públicas de archivos.
+- Army roster privado por participante y campaña: el jugador consulta y edita el suyo; organización y administración pueden consultar y editar todos. Incluye facción, gran alianza, formación, ejército y general, escenografía de facción; regimientos, héroes y unidades con tamaño, puntos adquiridos, sendero, renombre, rango, habilidades, mejoras, heridas y cicatrices; saberes, hechizos, plegarias y manifestaciones; auxiliares, lugar y regimiento de Ghyran y Yunque de la Apoteosis. Soportar trasfondo e imágenes, elementos opcionales y progresión sin depender de un número fijo de filas.
+- Puntos de gloria: libro mayor con fecha, concepto, cantidad y trazabilidad; saldo disponible y total histórico ganado son magnitudes distintas. Registrar bonificaciones, gastos y retiradas sin sobrescribir el historial.
+- Partidas narrativas: fecha, participantes, plan de batalla, resultado, victoria mayor/menor, puntos de ejército y datos de recompensas; permitir repeticiones de contrincantes y planes. Reporte de jugador pendiente y revisión de organización; distinguir partidas de terceros registradas por organización. Evitar aplicar restricciones competitivas o puntuación 0-100 por defecto.
+- Secuencia posterior: recompensas elegidas delante del rival; ganancias de gloria y renombre por unidad, guerreros laureados, senderos y ascensos, una expansión por batalla, retirada, cambios de general o sendero, descansos, heridas, cicatrices y curación. Ofrecer elección entre registro guiado de resultados resueltos en mesa y ayuda con cálculos, con tiradas manuales en ambas opciones. La relación entre aprobación y cambios del roster queda pendiente.
+- Mapa: nodos/planes iniciales, conexiones y sendas ocultas; desbloqueos por jugador, victoria para sendas ocultas, planes accesibles por ambos jugadores, posición, repetición y final de campaña por victoria en Pureza o Putrescencia. Diseñar por separado con el usuario; mapa genérico actual no implementa estas reglas.
+- Cierre y premios: final por victoria en el plan final o plazo máximo; premios y votaciones potenciales, sin clasificación general. Acordar qué partes gestiona la web.
+
+## Evidencia y cuestiones abiertas
+
+- Las bases citan anexos «Sendas», «Battleplans», «Recompensas», «Senderos», «Saberes y mejoras», «Lugares de Ghyran», «Regimientos de Ghyran» y «Cicatrices de batalla»; no están entre los dos archivos recibidos. Evitar inventar su contenido.
+- Confirmado por el usuario: el regimiento del general admite hasta cuatro unidades además del general; los demás admiten un héroe y hasta tres unidades. El Excel es una referencia de la campaña anterior y las nuevas bases prevalecen sobre él.
+- La fórmula de puntos del Excel suma G22:G117, por lo que no incluye las filas del regimiento de Ghyran; su histórico de PG suma hasta C102 mientras el saldo suma hasta C296. No replicar esas limitaciones automáticamente: aclarar qué debe contarse.
+- El ejemplo incluye una imagen incrustada de warscroll en Yunque, una tabla de puntos de destino y textos de trasfondo; las hojas Lugar y Regimiento de Ghyran están vacías. No asumir que sean modelos completos.
+- Los puntos de renombre iniciales, rangos, puntos de gloria por valor del rival, bonificación por pintado y expansión se recogen en las bases, pero hay dados, decisiones y anexos que requieren resolución o datos adicionales.
+- Aclarar qué campos hacen públicos los jugadores, visibilidad de sendas ocultas, el alcance exacto de la opción de cálculos y qué se valida antes/después de aprobar una batalla.
+- Guardar costes históricos de unidades: los cambios de puntos vigentes no deben modificar compras anteriores. Tratar tiradas físicas como resultados registrados salvo decisión posterior.
+
+## Historial
+
+- 2026-12-10: lectura de las 14 páginas de bases, incluida la tabla visual, y de las seis hojas del roster de ejemplo; análisis inicial y decisiones pendientes con el usuario.
+- 2026-12-10: el usuario confirma consulta y edición de rosters por organización y administración, y elección entre registro guiado y cálculos asistidos con tiradas manuales.
+- 2026-12-10: el usuario confirma la excepción del regimiento principal y la prevalencia de las nuevas bases; se inicia implementación hasta pruebas manuales.
+
+## Primera implementación y pendientes
+
+- Implementados roster privado por inscripción con autorización de participante u organización, unidad y regimientos, renombre y rangos, avisos de límites, campos de personalización, puntos de unidades y Lugar de Ghyran, libro de gloria y calculadora orientativa; la ficha pública del general se muestra como tarjeta desplegable sin exponer el roster.
+- Implementados reportes narrativos repetibles y revisión, con avisos a organizadores y al remitente usando las preferencias existentes de reportes. La organización aprueba automáticamente sus registros de partidas entre terceros; sus propias partidas siguen pendientes.
+- Si una inscripción tiene roster o partidas narrativas no se elimina físicamente: se indica cancelarla para preservar el historial. El esquema protege también las referencias.
+- Implementado registro independiente y privado de la secuencia postbatalla para cada jugador, con modos manual y asistido. Sus notas y la calculadora todavía no aplican progresión ni puntos al roster: los movimientos y cambios se registran manualmente, y falta asociarlos de forma transaccional a la aprobación, evitar duplicaciones, permitir correcciones y construir cálculos por unidad.
+- Pendientes: flujo de roster inicial para aprobación, adjuntos privados, historial de revisiones de roster, modelado estructurado completo de Yunque y anexos de Ghyran, catálogos y validaciones de facción; nodos y desbloqueos individuales, final de campaña y premios. No se inventan los anexos ausentes.
+- La migración `20261210120000_ptg_rosters_and_battles` es nueva y está sin aplicar. Requiere probar con base real, R2, permisos y navegación en móvil antes de considerar terminada esta fase.
+- Han pasado 19 pruebas automatizadas y comprobaciones de compilación; en este entorno no hay base PostgreSQL accesible, por lo que la migración, autorizaciones reales, notificaciones y flujo completo siguen sin validar en ejecución.

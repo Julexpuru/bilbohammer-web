@@ -4,6 +4,7 @@ Estado operativo actual del backlog.
 
 ## Foco actual
 
+- `BH-024 - Path to Glory: Blighted Wilds`: análisis funcional de las bases y del roster de ejemplo, con reglas, visibilidad y aprobación pendientes de concretar con el usuario.
 - `BH-023 - formatos de evento`: definir variantes por tipo y juego, manteniendo General por defecto y preparando Paladín y Path to Glory: Blighted Wilds.
 - `BH-022 - eventos narrativos`: primera versión en desarrollo; revisar el resultado y validar antes de decidir los siguientes detalles del mapa y de la campaña.
 - `BH-011 - bot de Telegram para reportar partidas` queda en prioridad P3: el flujo guiado está implementado; las pruebas reales y el pulido de textos/presentación se retomarán cuando aporte más valor.

@@ -4,6 +4,7 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-10
 
+- Se analizan las bases y el roster de Path to Glory para `BH-024`: se identifican progresión, privacidad, partidas repetibles, sendas y anexos pendientes. Se corrige el registro de partidas de terceros por organización con aprobación atómica (`BH-025`).
 - Se incorpora `BH-023`: selector de formato por tipo y juego, General para eventos existentes y variantes Paladín y Path to Glory: Blighted Wilds. La migración identifica la liga Paladín en curso por su ID y una salvaguarda conserva su funcionamiento; la tabla Paladín se limita a ese formato.
 
 ## 2026-12-08

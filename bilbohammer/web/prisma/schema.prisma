@@ -452,6 +452,67 @@ model Event {
   competitiveSettingsAuditLogs CompetitiveEventSettingsAuditLog[]
   tableBlocks                  TableBlock[]
   narrative                    NarrativeCampaign?
+  ptgRosters                   PtgRoster[]
+  ptgBattles                   PtgBattle[]
+}
+
+model PtgRoster {
+  id             String @id @default(cuid())
+  eventId        String
+  registrationId String @unique
+  data           Json
+  revision       Int @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  event          Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registration   EventRegistration @relation(fields: [registrationId], references: [id], onDelete: NoAction)
+  gloryEntries   PtgGloryEntry[]
+  @@index([eventId])
+}
+
+model PtgGloryEntry {
+  id        String @id @default(cuid())
+  rosterId  String
+  amount    Int
+  concept   String
+  notes     String? @db.Text
+  actorId   Int
+  createdAt DateTime @default(now())
+  roster    PtgRoster @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  @@index([rosterId, createdAt])
+}
+
+model PtgBattle {
+  id                   String @id @default(cuid())
+  eventId              String
+  playerRegistrationId String
+  rivalRegistrationId  String
+  battlePlan           String
+  playedAt             DateTime
+  outcome              String
+  data                 Json
+  status               String @default("PENDING")
+  submittedById        Int
+  reviewedById         Int?
+  reviewedAt           DateTime?
+  rejectionReason      String? @db.Text
+  createdAt            DateTime @default(now())
+  event                Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  player               EventRegistration @relation("PtgBattlePlayer", fields: [playerRegistrationId], references: [id], onDelete: NoAction)
+  rival                EventRegistration @relation("PtgBattleRival", fields: [rivalRegistrationId], references: [id], onDelete: NoAction)
+  postBattle           PtgPostBattle[]
+  @@index([eventId, status, playedAt])
+}
+
+model PtgPostBattle {
+  id             String @id @default(cuid())
+  battleId       String
+  registrationId String
+  data           Json
+  updatedAt      DateTime @updatedAt
+  battle         PtgBattle @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  registration   EventRegistration @relation(fields: [registrationId], references: [id], onDelete: NoAction)
+  @@unique([battleId, registrationId])
 }
 
 model NarrativeCampaign {
@@ -1079,6 +1140,10 @@ model EventRegistration {
   user       User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   reviewedBy User? @relation("EventRegistrationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   narrativeGenerals NarrativeGeneral[]
+  ptgRoster PtgRoster?
+  ptgBattlesAsPlayer PtgBattle[] @relation("PtgBattlePlayer")
+  ptgBattlesAsRival PtgBattle[] @relation("PtgBattleRival")
+  ptgPostBattles PtgPostBattle[]
 
   @@unique([eventId, userId])
   @@index([eventId, status])

@@ -110,6 +110,11 @@ export async function DELETE(_: Request, { params }: RouteParams) {
   }
 
   if (canManage) {
+    const [roster, battles] = await Promise.all([
+      prisma.ptgRoster.findUnique({ where: { registrationId: existing.id }, select: { id: true } }),
+      prisma.ptgBattle.count({ where: { OR: [{ playerRegistrationId: existing.id }, { rivalRegistrationId: existing.id }] } }),
+    ]);
+    if (roster || battles) return NextResponse.json({ error: "Este participante tiene datos de campaña. Cancela su inscripción para conservar su roster y sus partidas." }, { status: 409 });
     await prisma.eventRegistration.delete({ where: { id: existing.id } });
     return NextResponse.json({ ok: true });
   }

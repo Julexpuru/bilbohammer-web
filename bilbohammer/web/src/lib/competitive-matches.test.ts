@@ -2,12 +2,15 @@ import {
   CompetitiveMatchKind,
   CompetitiveMatchOutcome,
   CompetitiveMatchStatus,
+  CompetitiveMatchReportStatus,
+  PrismaClient,
 } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   calculateLeagueStandings,
   calculatePaladinStandings,
+  createCompetitiveMatchReport,
 } from "@/lib/competitive-matches";
 
 type LeagueMatch = Parameters<typeof calculateLeagueStandings>[0][number];
@@ -59,6 +62,32 @@ function competitiveMatch(
     })),
   } as LeagueMatch;
 }
+
+describe("registro y aprobación de partidas", () => {
+  it("crea y aprueba el reporte en una transacción usando las validaciones normales", async () => {
+    const players = [
+      { userId: 2, displayName: "Ane", factionLabel: "A", outcome: CompetitiveMatchOutcome.WIN, score: 15 },
+      { userId: 3, displayName: "Beñat", factionLabel: "B", outcome: CompetitiveMatchOutcome.LOSS, score: 5 },
+    ];
+    const storedPlayers = players.map((player, index) => ({ ...player, participantOrder: index + 1 }));
+    const report = { id: "report", eventId: "event", gameId: null, kind: CompetitiveMatchKind.LEAGUE, status: CompetitiveMatchReportStatus.PENDING, submittedById: 1, playedAt: new Date(), roundNumber: null, notes: null, players: storedPlayers };
+    const tx = {
+      competitiveEventSettings: { findUnique: vi.fn().mockResolvedValue(null) },
+      competitiveMatchReport: { create: vi.fn().mockResolvedValue(report), findUnique: vi.fn().mockResolvedValue(report), update: vi.fn().mockResolvedValue({}), findUniqueOrThrow: vi.fn().mockResolvedValue({ ...report, status: CompetitiveMatchReportStatus.APPROVED }) },
+      competitiveMatch: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn().mockResolvedValue({ id: "match" }) },
+    };
+    const db = { ...tx, competitiveMatchReport: { ...tx.competitiveMatchReport, count: vi.fn().mockResolvedValue(0) }, $transaction: vi.fn(async (fn) => fn(tx)) } as unknown as PrismaClient;
+    const result = await createCompetitiveMatchReport({ eventId: "event", kind: CompetitiveMatchKind.LEAGUE, submittedById: 1, playedAt: new Date(), players }, db, { autoApproveById: 1 });
+    expect(result.status).toBe(CompetitiveMatchReportStatus.APPROVED);
+    expect(db.$transaction).toHaveBeenCalledOnce();
+    expect(tx.competitiveMatch.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ validatedById: 1, sourceReportId: "report" }) }));
+    expect(tx.competitiveMatchReport.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: CompetitiveMatchReportStatus.APPROVED, reviewedById: 1 }) }));
+    tx.competitiveMatch.create.mockClear();
+    tx.competitiveMatch.findMany.mockResolvedValue([{ players: storedPlayers }]);
+    await expect(createCompetitiveMatchReport({ eventId: "event", kind: CompetitiveMatchKind.LEAGUE, submittedById: 1, playedAt: new Date(), players }, db, { autoApproveById: 1 })).rejects.toThrow("Ya existe una partida de liga aprobada");
+    expect(tx.competitiveMatch.create).not.toHaveBeenCalled();
+  });
+});
 
 describe("competitive standings", () => {
   it("calcula la tabla de liga con victoria, empate, derrota y mínimo de partidas", () => {

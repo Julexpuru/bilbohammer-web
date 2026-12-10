@@ -450,6 +450,7 @@ async function assertReportRateLimit(input: CreateCompetitiveMatchReportInput, d
 export async function createCompetitiveMatchReport(
   input: CreateCompetitiveMatchReportInput,
   db: CompetitiveDb = prisma,
+  options?: { autoApproveById?: number },
 ) {
   assertValidDate(input.playedAt);
 
@@ -466,7 +467,7 @@ export async function createCompetitiveMatchReport(
   validateScoresForMode(players, settings?.scoringMode ?? CompetitiveReportScoringMode.INDIVIDUAL_0_100);
   await assertReportRateLimit(input, db);
 
-  const report = await db.competitiveMatchReport.create({
+  const createReport = (client: CompetitiveReadDb) => client.competitiveMatchReport.create({
     data: {
       eventId: input.eventId ?? null,
       gameId: input.gameId ?? null,
@@ -485,7 +486,15 @@ export async function createCompetitiveMatchReport(
     include: { players: true },
   });
 
-  if (db === prisma) {
+  const report = options?.autoApproveById != null
+    ? await db.$transaction(async (tx) => {
+        const created = await createReport(tx);
+        await approveCompetitiveReportInTransaction(created.id, options.autoApproveById!, tx);
+        return tx.competitiveMatchReport.findUniqueOrThrow({ where: { id: created.id }, include: { players: true } });
+      })
+    : await createReport(db);
+
+  if (db === prisma && options?.autoApproveById == null) {
     await notifyCompetitiveReportPending({ reportId: report.id, actorUserId: input.submittedById ?? null });
   }
 
@@ -558,12 +567,11 @@ export async function updatePendingCompetitiveMatchReport(
   });
 }
 
-export async function approveCompetitiveMatchReport(
+async function approveCompetitiveReportInTransaction(
   reportId: string,
   reviewerId: number | null,
-  db: CompetitiveDb = prisma,
+  tx: Prisma.TransactionClient,
 ) {
-  const match = await db.$transaction(async (tx) => {
     const report = await tx.competitiveMatchReport.findUnique({
       where: { id: reportId },
       include: { players: { orderBy: { participantOrder: "asc" } } },
@@ -623,7 +631,14 @@ export async function approveCompetitiveMatchReport(
     });
 
     return match;
-  });
+}
+
+export async function approveCompetitiveMatchReport(
+  reportId: string,
+  reviewerId: number | null,
+  db: CompetitiveDb = prisma,
+) {
+  const match = await db.$transaction((tx) => approveCompetitiveReportInTransaction(reportId, reviewerId, tx));
 
   if (db === prisma) {
     await notifyCompetitiveReportReviewed({ reportId, actorUserId: reviewerId, approved: true });

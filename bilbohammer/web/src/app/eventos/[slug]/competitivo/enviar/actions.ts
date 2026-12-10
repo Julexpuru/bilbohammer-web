@@ -19,6 +19,7 @@ import { buildEventSlug } from "@/lib/events/slug";
 import { FACTIONS } from "@/lib/games";
 import { prisma } from "@/lib/prisma";
 import { userCanEditEvent } from "@/lib/roles";
+import { shouldApproveOrganizerReport } from "@/lib/events/report-approval";
 
 function readString(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -182,6 +183,7 @@ export async function submitCompetitiveReportAction(formData: FormData) {
       }
     }
 
+    const autoApprove = shouldApproveOrganizerReport(canManage, userId, players.map((player) => player.userId));
     await createCompetitiveMatchReport({
       eventId: event.id,
       gameId: event.gameId,
@@ -192,10 +194,11 @@ export async function submitCompetitiveReportAction(formData: FormData) {
       submittedById: userId,
       notes: readString(formData, "notes").slice(0, 1000),
       players,
-    });
+    }, prisma, autoApprove ? { autoApproveById: userId } : undefined);
 
     revalidatePath(`/eventos/${buildEventSlug(event.id, event.title)}/reportes`);
-    params.set("feedback", "submitted");
+    revalidatePath(`/eventos/${buildEventSlug(event.id, event.title)}/competitivo`);
+    params.set("feedback", autoApprove ? "approved" : "submitted");
   } catch (error) {
     const message = error instanceof Error ? error.message : "No se pudo enviar el resultado.";
     params.set("error", message);
