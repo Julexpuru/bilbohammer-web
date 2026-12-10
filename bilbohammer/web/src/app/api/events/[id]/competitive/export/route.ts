@@ -11,6 +11,7 @@ import {
   type ApprovedCompetitiveMatchRow,
 } from "@/lib/competitive-matches";
 import { prisma } from "@/lib/prisma";
+import { isPaladinEvent } from "@/lib/events/formats";
 
 type RouteParams = {
   params: { id: string };
@@ -79,6 +80,9 @@ export async function GET(request: Request, { params }: RouteParams) {
     select: {
       id: true,
       title: true,
+      type: true,
+      format: true,
+      game: { select: { slug: true, legacyEnumKey: true } },
       registrations: {
         where: { status: { not: EventRegistrationStatus.CANCELLED } },
         select: { userId: true, playerName: true, status: true },
@@ -93,6 +97,9 @@ export async function GET(request: Request, { params }: RouteParams) {
   const { searchParams } = new URL(request.url);
   const sheet = (searchParams.get("hoja") ?? "liga") as ExportSheet;
   const safeSheet: ExportSheet = sheet === "paladin" || sheet === "partidas" ? sheet : "liga";
+  if (safeSheet === "paladin" && !isPaladinEvent(event)) {
+    return NextResponse.json({ error: "La tabla Paladín no está disponible para este evento." }, { status: 404 });
+  }
   let csv = "";
 
   if (safeSheet === "liga") {

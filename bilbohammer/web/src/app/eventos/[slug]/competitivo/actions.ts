@@ -8,6 +8,7 @@ import { updateCompetitiveEventPaladinFormula } from "@/lib/competitive-matches"
 import { resolveSessionUserId } from "@/lib/event-registrations";
 import { prisma } from "@/lib/prisma";
 import { userCanEditEvent } from "@/lib/roles";
+import { isPaladinEvent } from "@/lib/events/formats";
 
 function readString(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -33,9 +34,9 @@ export async function updatePaladinFormulaAction(formData: FormData) {
 
     const event = await prisma.event.findUnique({
       where: { id: eventId },
-      select: { id: true },
+      select: { id: true, type: true, format: true, game: { select: { slug: true, legacyEnumKey: true } } },
     });
-    if (!event) {
+    if (!event || !isPaladinEvent(event)) {
       throw new Error("Evento no encontrado.");
     }
 

@@ -2,8 +2,14 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2026-12-10
+
+- Se incorpora `BH-023`: selector de formato por tipo y juego, General para eventos existentes y variantes Paladín y Path to Glory: Blighted Wilds. La migración identifica la liga Paladín en curso por su ID y una salvaguarda conserva su funcionamiento; la tabla Paladín se limita a ese formato.
+
 ## 2026-12-08
 
+- Se implementan en `BH-022` el editor de regiones, nodos y conexiones, ajustes del fondo y las instantáneas del mapa; quedan pendientes migración y pruebas funcionales.
+- Se plantea en `BH-022` el modelo del mapa narrativo con regiones, nodos, conexiones e instantáneas, y se identifica que la carga del fondo está oculta en la configuración de campaña.
 - Se integran los módulos narrativos en las pestañas del evento, se restringen los accesos competitivos según el tipo y se muestra el nick primero en la gestión de participantes (`BH-022`).
 - Se inicia `BH-022`: nuevo tipo Narrativo, campaña con capítulos y generales, y mapa inicial con marcadores; quedan pendientes validación y refinamientos documentados en la tarea.
 - Se registra y corrige `BH-021`: el formulario de revisión de reportes desactiva el autocompletado y se reinicializa al cambiar los datos guardados. Queda pendiente comprobarlo en el navegador donde se observó el fallo.

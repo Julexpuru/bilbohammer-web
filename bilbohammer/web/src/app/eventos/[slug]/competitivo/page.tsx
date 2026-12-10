@@ -20,6 +20,7 @@ import {
 import { buildEventSlug, extractEventIdFromSlug } from "@/lib/events/slug";
 import { prisma } from "@/lib/prisma";
 import { userCanEditEvent } from "@/lib/roles";
+import { isPaladinEvent } from "@/lib/events/formats";
 
 import { updatePaladinFormulaAction } from "./actions";
 
@@ -324,7 +325,8 @@ export default async function EventCompetitiveSheetsPage({
       id: true,
       title: true,
       type: true,
-      game: { select: { name: true, slug: true } },
+      format: true,
+      game: { select: { name: true, slug: true, legacyEnumKey: true } },
       registrations: {
         where: { status: { not: EventRegistrationStatus.CANCELLED } },
         select: { userId: true, playerName: true, status: true },
@@ -339,11 +341,12 @@ export default async function EventCompetitiveSheetsPage({
   const eventSlug = buildEventSlug(event.id, event.title);
   const session = await auth();
   const canManage = await userCanEditEvent(session, event.id);
+  const hasPaladin = isPaladinEvent(event);
 
   const competitiveSettings = await getCompetitiveEventSettings(event.id);
   const [calculatedLeagueRows, calculatedPaladinRows, matches] = await Promise.all([
     listLeagueStandings(event.id, { minimumGames: competitiveSettings.minimumPrizeGames }),
-    listPaladinStandings({ eventId: event.id }),
+    hasPaladin ? listPaladinStandings({ eventId: event.id }) : Promise.resolve([]),
     listApprovedCompetitiveMatches({ eventId: event.id }),
   ]);
   const leagueRows = includeRegisteredPlayersInLeagueStandings(
@@ -351,11 +354,12 @@ export default async function EventCompetitiveSheetsPage({
     event.registrations,
     competitiveSettings.minimumPrizeGames,
   );
-  const paladinRows = includeRegisteredPlayersInPaladinStandings(calculatedPaladinRows, event.registrations, {
+  const paladinRows = hasPaladin ? includeRegisteredPlayersInPaladinStandings(calculatedPaladinRows, event.registrations, {
     formula: competitiveSettings.paladinFormula || DEFAULT_PALADIN_FORMULA,
-  });
+  }) : [];
 
-  const sheet = activeSheet(searchParams?.hoja);
+  const requestedSheet = activeSheet(searchParams?.hoja);
+  const sheet = requestedSheet === "paladin" && !hasPaladin ? "liga" : requestedSheet;
   const showPaladinCalculation = canManage && sheet === "paladin" && searchParams?.calculo === "paladin";
   const baseHref = `/eventos/${eventSlug}/competitivo`;
   const activeLeagueColumns =
@@ -391,7 +395,7 @@ export default async function EventCompetitiveSheetsPage({
   }));
   const filteredMatches = filterMatches(matches, searchParams);
   const matchTableRows = filteredMatches.map((match) => toMatchRow(match, baseHref));
-  const uniquePlayers = paladinRows.length;
+  const uniquePlayers = hasPaladin ? paladinRows.length : leagueRows.length;
   const leagueLeader = leagueRows[0]?.displayName ?? "-";
   const paladinLeader = paladinRows[0]?.displayName ?? "-";
   const lastUpdated = matches.length
@@ -456,12 +460,12 @@ export default async function EventCompetitiveSheetsPage({
         <StatCard label="Partidas totales" value={matches.length} />
         <StatCard label="Partidas de liga" value={matches.filter((match) => match.kind === "LEAGUE").length} />
         <StatCard label="Líder Liga" value={leagueLeader} />
-        <StatCard label="Líder Paladín" value={paladinLeader} />
+        {hasPaladin && <StatCard label="Líder Paladín" value={paladinLeader} />}
         <StatCard label="Última actualización" value={lastUpdated} />
       </section>
 
       <nav className="flex flex-wrap gap-2">
-        {sheetTabs.map((tab) => {
+        {sheetTabs.filter((tab) => hasPaladin || tab.id !== "paladin").map((tab) => {
           const isActive = tab.id === sheet;
           const href = tab.id === "liga" ? baseHref : `${baseHref}?hoja=${tab.id}`;
           return (

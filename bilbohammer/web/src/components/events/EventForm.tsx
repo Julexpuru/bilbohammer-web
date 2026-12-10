@@ -14,6 +14,7 @@ import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import { uploadAttachmentFile, uploadBannerFile } from "@/lib/events/uploads";
 import { slugify } from "@/lib/slugify";
 import { buildEventSlug } from "@/lib/events/slug";
+import { GENERAL_EVENT_FORMAT, getEventFormats, isEventFormatValid } from "@/lib/events/formats";
 import type { ArticleCategory } from "@/app/novedades/data";
 
 type Juego = string;
@@ -33,6 +34,7 @@ export type EventFormInitialData = {
   recap: string | null;
   status: EventStatus;
   type: EventType;
+  format: string;
   game: Juego | null;
   priceGeneral: string | null;
   priceSocios: string | null;
@@ -186,6 +188,7 @@ type EventFormState = {
   recap: string;
   status: EventStatus;
   type: EventType;
+  format: string;
   game: Juego | "";
   priceGeneral: string;
   priceSocios: string;
@@ -475,6 +478,7 @@ function buildInitialState(initialData?: EventFormInitialData): EventFormState {
       recap: "",
       status: "DRAFT",
       type: "OTHER",
+      format: GENERAL_EVENT_FORMAT,
       game: "",
       priceGeneral: "",
       priceSocios: "",
@@ -534,6 +538,7 @@ function buildInitialState(initialData?: EventFormInitialData): EventFormState {
     recap: initialData.recap ?? "",
     status: initialData.status,
     type: initialData.type,
+    format: initialData.format ?? GENERAL_EVENT_FORMAT,
     game: initialData.game ?? "",
     priceGeneral: initialData.priceGeneral ?? "",
     priceSocios: initialData.priceSocios ?? "",
@@ -1071,6 +1076,9 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
   function updateField<K extends keyof EventFormState>(field: K, value: EventFormState[K]) {
     setState((prev) => {
       const next: EventFormState = { ...prev, [field]: value };
+      if ((field === "type" || field === "game") && !isEventFormatValid(prev.format, next.type, next.game)) {
+        next.format = GENERAL_EVENT_FORMAT;
+      }
       if (field === "type") {
         const systemTags = computeSystemTags(value as EventType);
         const { tags, lockedTags } = syncSystemTags(prev.tags, systemTags, prev.lockedTags);
@@ -1869,6 +1877,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
       recap: state.recap.trim() || null,
       status: state.status,
       type: state.type,
+      format: state.format,
       game: state.game || null,
       priceGeneral: normalizedPriceGeneral,
       priceSocios: normalizedPriceSocios,
@@ -2108,6 +2117,12 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
                   {option.label}
                 </option>
               ))}
+            </select>
+          </label>
+          <label className="grid gap-1">
+            <span className="text-xs uppercase tracking-[0.3em] text-[var(--muted)]">Formato o variante</span>
+            <select className="rounded-2xl border border-white/15 bg-black/30 px-3 py-2 text-sm focus:border-white/40 focus:outline-none" value={state.format} onChange={(event) => updateField("format", event.target.value)}>
+              {getEventFormats(state.type, state.game).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
         </div>

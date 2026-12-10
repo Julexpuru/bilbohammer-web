@@ -52,6 +52,7 @@ async function mapEventToInitialData(event: LoadedEvent): Promise<EventFormIniti
     recap: event.recap ?? null,
     status: event.status as EventFormInitialData["status"],
     type: event.type as EventFormInitialData["type"],
+    format: event.format,
     game: event.game?.legacyEnumKey ?? event.game?.slug ?? null,
     priceGeneral: event.priceGeneral ? event.priceGeneral.toString() : null,
     priceSocios: event.priceSocios ? event.priceSocios.toString() : null,

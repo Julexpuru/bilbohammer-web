@@ -88,14 +88,17 @@ export async function PUT(request: Request, { params }: RouteParams) {
     return NextResponse.json({ error: "Cuerpo de la solicitud inválido." }, { status: 400 });
   }
 
+  let existingFormat: string;
   try {
-    await prisma.event.findUniqueOrThrow({ where: { id: params.id } });
+    const existing = await prisma.event.findUniqueOrThrow({ where: { id: params.id }, select: { format: true } });
+    existingFormat = existing.format;
   } catch {
     return NextResponse.json({ error: "Evento no encontrado." }, { status: 404 });
   }
 
   try {
-    const parsed = await parseEventPayload(raw as Record<string, unknown>);
+    const body = raw as Record<string, unknown>;
+    const parsed = await parseEventPayload({ ...body, format: body.format === undefined ? existingFormat : body.format });
     const organizations = await resolveOrganizations(parsed.organizations);
     const isInternal = await computeInternalFlag(prisma, parsed.organizers, parsed.organizations, parsed.eventData.isInternal);
 

@@ -2,6 +2,7 @@
 
 import { EventHighlightType, EventStatus, EventType, Prisma, PrismaClient } from "@prisma/client";
 import { loadActiveGames, resolveGameFromInput, type GameCatalogItem } from "@/lib/game-catalog";
+import { GENERAL_EVENT_FORMAT, isEventFormatValid } from "@/lib/events/formats";
 
 export type OrganizerInput = {
   userId: number;
@@ -60,6 +61,7 @@ export type ParsedEventPayload = {
     recap?: string | null;
     status: EventStatus;
     type: EventType;
+    format: string;
     gameId?: string | null;
     priceGeneral?: Prisma.Decimal | null;
     priceSocios?: Prisma.Decimal | null;
@@ -209,6 +211,10 @@ export async function parseEventPayload(raw: RawPayload): Promise<ParsedEventPay
     selectedGame = resolveGameFromInput(gameRaw, games);
   }
   const gameId = selectedGame?.id ?? null;
+  const format = raw.format === undefined ? GENERAL_EVENT_FORMAT : parseString(raw.format);
+  if (!format || !isEventFormatValid(format, type, selectedGame?.slug)) {
+    throw new Error("El formato no está disponible para el tipo de evento y juego seleccionados.");
+  }
 
   const priceGeneral = parseDecimal(raw.priceGeneral, "priceGeneral");
   const priceSocios = parseDecimal(raw.priceSocios, "priceSocios");
@@ -416,6 +422,7 @@ export async function parseEventPayload(raw: RawPayload): Promise<ParsedEventPay
       recap,
       status,
       type,
+      format,
       gameId,
       priceGeneral,
       priceSocios,

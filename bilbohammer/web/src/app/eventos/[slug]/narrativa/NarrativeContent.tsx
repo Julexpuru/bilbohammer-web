@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveSessionUserId } from "@/lib/event-registrations";
 import { extractEventIdFromSlug, buildEventSlug } from "@/lib/events/slug";
 import { userCanEditEvent } from "@/lib/roles";
+import { readMap, type MapData } from "@/lib/events/narrative-map";
 import ImageField from "./ImageField";
 import CampaignMap from "./CampaignMap";
 import { saveCampaign, saveChapter, deleteChapter, saveGeneral, deleteGeneral, moveGeneral } from "./actions";
@@ -15,7 +16,7 @@ const card = "space-y-4 rounded-2xl border border-white/10 bg-black/20 p-5";
 export default async function NarrativeContent({ slug: inputSlug, section }: { slug: string; section: "campana" | "capitulos" | "generales" | "mapa" }) {
   const event = await prisma.event.findUnique({
     where: { id: extractEventIdFromSlug(inputSlug) },
-    include: { registrations: { where: { status: { not: "CANCELLED" } }, orderBy: { playerName: "asc" } }, narrative: { include: { chapters: { orderBy: [{ position: "asc" }, { id: "asc" }] }, generals: { include: { registration: true }, orderBy: { name: "asc" } } } } },
+    include: { registrations: { where: { status: { not: "CANCELLED" } }, orderBy: { playerName: "asc" } }, narrative: { include: { chapters: { orderBy: [{ position: "asc" }, { id: "asc" }] }, generals: { include: { registration: true }, orderBy: { name: "asc" } }, mapSnapshots: { include: { chapter: { select: { title: true, published: true } } }, orderBy: { createdAt: "desc" } } } } },
   });
   if (!event || event.type !== "NARRATIVE") notFound();
   const session = await auth();
@@ -48,7 +49,6 @@ export default async function NarrativeContent({ slug: inputSlug, section }: { s
     {section === "campana" && canManage && <details className={card}><summary className="cursor-pointer font-semibold">Configurar campaña</summary><form action={saveCampaign} className="space-y-4">{hidden}
       <label className="block text-sm">Trasfondo principal<textarea className={field} rows={7} name="introduction" defaultValue={campaign?.introduction ?? ""} /></label>
       <div className="flex flex-wrap gap-4 text-sm"><label><input type="checkbox" name="showChapters" defaultChecked={campaign?.showChapters ?? true} /> Capítulos</label><label><input type="checkbox" name="showGenerals" defaultChecked={campaign?.showGenerals ?? true} /> Generales</label><label><input type="checkbox" name="showMap" defaultChecked={campaign?.showMap ?? false} /> Mapa</label></div>
-      <ImageField name="mapImageUrl" initial={campaign?.mapImageUrl} eventId={event.id} canUpload />
       <button className={button}>Guardar configuración</button>
     </form></details>}
     {section === "campana" && (campaign?.introduction ? <section className={card}><h2 className="text-xl font-semibold">Trasfondo</h2><p className="whitespace-pre-wrap">{campaign.introduction}</p></section> : <p className="text-sm text-[var(--muted)]">El trasfondo de la campaña estará disponible próximamente.</p>)}
@@ -66,7 +66,7 @@ export default async function NarrativeContent({ slug: inputSlug, section }: { s
       {canManage && <details className={card}><summary className="cursor-pointer">Añadir general</summary>{generalForm()}</details>}
     </section>}
     {section === "mapa" && campaign?.showMap && <section className={card}><h2 className="text-xl font-semibold">Mapa de campaña</h2>
-      {campaign.mapImageUrl ? <CampaignMap imageUrl={campaign.mapImageUrl} generals={generals.map(({ id, name, imageUrl, mapX, mapY }) => ({ id, name, imageUrl, mapX, mapY }))} canManage={canManage} eventId={event.id} slug={slug} /> : <p>Aún no se ha añadido una imagen al mapa.</p>}
+      <CampaignMap key={campaign.mapRevision} imageUrl={campaign.mapImageUrl} map={readMap(campaign.mapData)} revision={campaign.mapRevision} generals={generals.map(({ id, name, imageUrl, mapX, mapY }) => ({ id, name, imageUrl, mapX, mapY }))} snapshots={campaign.mapSnapshots.filter((s) => canManage || !s.chapter || s.chapter.published).map((s) => ({ id: s.id, title: s.title, chapter: s.chapter?.title ?? null, createdAt: s.createdAt.toISOString(), state: s.state as unknown as { imageUrl: string; map: MapData; generals: { id: string; name: string; imageUrl: string | null; mapX: number | null; mapY: number | null }[] } }))} chapters={campaign.chapters.filter((c) => c.published).map(({ id, title }) => ({ id, title }))} canManage={canManage} eventId={event.id} slug={slug} />
       {canManage && <details><summary className="cursor-pointer">Situar generales en el mapa</summary><p className="my-2 text-sm">Indica la posición horizontal y vertical en porcentaje, de 0 a 100. Déjalas vacías para ocultar el marcador.</p><div className="space-y-3">{generals.map((g) => <form action={moveGeneral} key={g.id} className="flex flex-wrap items-end gap-2">{hidden}<input type="hidden" name="id" value={g.id} /><span>{g.name}</span><label className="text-sm">Horizontal<input className={field} type="number" step="0.1" min="0" max="100" name="x" defaultValue={g.mapX ?? ""} /></label><label className="text-sm">Vertical<input className={field} type="number" step="0.1" min="0" max="100" name="y" defaultValue={g.mapY ?? ""} /></label><button className={button}>Guardar posición</button></form>)}</div></details>}
     </section>}
   </div>;

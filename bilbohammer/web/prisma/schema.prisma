@@ -405,6 +405,7 @@ model Event {
   recap                 String?     @db.Text
   status                EventStatus @default(DRAFT)
   type                  EventType   @default(OTHER)
+  format                String      @default("GENERAL")
   gameId                String?
   priceGeneral          Decimal?    @db.Decimal(10, 2)
   priceSocios           Decimal?    @db.Decimal(10, 2)
@@ -460,9 +461,12 @@ model NarrativeCampaign {
   showMap       Boolean @default(false)
   introduction  String? @db.Text
   mapImageUrl   String?
+  mapData       Json?
+  mapRevision   Int @default(0)
   event         Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
   chapters      NarrativeChapter[]
   generals      NarrativeGeneral[]
+  mapSnapshots  NarrativeMapSnapshot[]
 }
 
 model NarrativeChapter {
@@ -473,7 +477,20 @@ model NarrativeChapter {
   position  Int @default(0)
   published Boolean @default(false)
   campaign  NarrativeCampaign @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  mapSnapshots NarrativeMapSnapshot[]
   @@index([eventId, position])
+}
+
+model NarrativeMapSnapshot {
+  id        String @id @default(cuid())
+  eventId   String
+  chapterId String?
+  title     String
+  state     Json
+  createdAt DateTime @default(now())
+  campaign  NarrativeCampaign @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  chapter   NarrativeChapter? @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  @@index([eventId, createdAt])
 }
 
 model NarrativeGeneral {

@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { resolveSessionUserId } from "@/lib/event-registrations";
 import { prisma } from "@/lib/prisma";
 import { userCanEditEvent } from "@/lib/roles";
+import { mapSchema, readMap } from "@/lib/events/narrative-map";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const limited = (form: FormData, key: string, max: number) => {
@@ -34,7 +35,6 @@ export async function saveCampaign(form: FormData) {
   if (!canManage) throw new Error("No autorizado.");
   const data = {
     introduction: limited(form, "introduction", 30000) || null,
-    mapImageUrl: imageUrl(form, "mapImageUrl"),
     showChapters: form.has("showChapters"), showGenerals: form.has("showGenerals"), showMap: form.has("showMap"),
   };
   await prisma.narrativeCampaign.upsert({ where: { eventId }, create: { eventId, ...data }, update: data });
@@ -99,6 +99,39 @@ export async function moveGeneral(form: FormData) {
   if ((!x || !y) && (x || y)) throw new Error("Indica ambas coordenadas.");
   const mapX = x ? Number(x) : null, mapY = y ? Number(y) : null;
   if ((mapX !== null && (!Number.isFinite(mapX) || mapX < 0 || mapX > 100)) || (mapY !== null && (!Number.isFinite(mapY) || mapY < 0 || mapY > 100))) throw new Error("Las coordenadas deben estar entre 0 y 100.");
-  await prisma.narrativeGeneral.updateMany({ where: { id: value(form, "id"), eventId }, data: { mapX, mapY } });
+  await prisma.$transaction(async (tx) => {
+    await tx.narrativeCampaign.update({ where: { eventId }, data: { mapRevision: { increment: 1 } } });
+    await tx.narrativeGeneral.updateMany({ where: { id: value(form, "id"), eventId }, data: { mapX, mapY } });
+  });
+  refresh(form);
+}
+
+export async function saveMap(form: FormData): Promise<number> {
+  const { eventId, canManage } = await context(form);
+  if (!canManage) throw new Error("No autorizado.");
+  const raw = limited(form, "mapData", 250000);
+  const data = mapSchema.parse(JSON.parse(raw));
+  const url = imageUrl(form, "mapImageUrl");
+  const revision = Number(value(form, "revision"));
+  if (!Number.isInteger(revision) || revision < 0) throw new Error("Revisión no válida.");
+  const result = await prisma.narrativeCampaign.updateMany({ where: { eventId, mapRevision: revision }, data: { mapData: data, mapImageUrl: url, mapRevision: { increment: 1 } } });
+  if (!result.count) throw new Error("El mapa ha cambiado en otra sesión. Recarga la página antes de guardar.");
+  refresh(form);
+  return revision + 1;
+}
+
+export async function createMapSnapshot(form: FormData) {
+  const { eventId, canManage } = await context(form);
+  if (!canManage) throw new Error("No autorizado.");
+  const title = limited(form, "title", 120);
+  const chapterId = value(form, "chapterId") || null;
+  if (!title) throw new Error("Indica un nombre para la instantánea.");
+  await prisma.$transaction(async (tx) => {
+    await tx.narrativeCampaign.update({ where: { eventId }, data: { mapRevision: { increment: 1 } } });
+    const campaign = await tx.narrativeCampaign.findUniqueOrThrow({ where: { eventId }, include: { generals: { select: { id: true, name: true, imageUrl: true, mapX: true, mapY: true } } } });
+    if (!campaign.mapImageUrl) throw new Error("Añade una imagen antes de guardar una instantánea.");
+    if (chapterId && !(await tx.narrativeChapter.findFirst({ where: { id: chapterId, eventId, published: true }, select: { id: true } }))) throw new Error("El capítulo debe estar publicado en esta campaña.");
+    await tx.narrativeMapSnapshot.create({ data: { eventId, chapterId, title, state: { imageUrl: campaign.mapImageUrl, map: readMap(campaign.mapData), generals: campaign.generals } } });
+  });
   refresh(form);
 }

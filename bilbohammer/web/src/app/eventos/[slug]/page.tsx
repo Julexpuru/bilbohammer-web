@@ -12,6 +12,7 @@ import { findArticleById } from "@/lib/novedades-repository";
 import { buildEventSlug, extractEventIdFromSlug } from "@/lib/events/slug";
 import { getComputedEventStatus } from "@/lib/events/status";
 import NarrativeContent from "./narrativa/NarrativeContent";
+import { eventFormatLabel, GENERAL_EVENT_FORMAT } from "@/lib/events/formats";
 
 type Params = {
   slug: string;
@@ -432,6 +433,7 @@ export default async function EventDetailPage({
                   {typeLabel}
                   <span className="mx-2 text-white/30">/</span>
                   {gameLabel}
+                  {event.format !== GENERAL_EVENT_FORMAT && <><span className="mx-2 text-white/30">/</span>{eventFormatLabel(event.format, event.type, event.game?.slug)}</>}
                 </p>
                 <h1 className="text-3xl font-semibold md:text-4xl">{event.title}</h1>
               </div>
