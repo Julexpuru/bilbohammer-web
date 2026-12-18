@@ -2,6 +2,10 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2026-12-19
+
+- Se investiga `BH-026`: un usuario recibe un error genérico al guardar el roster. El registro de Render confirma que un texto supera 5000 caracteres; se amplía el límite, se devuelven errores y conflictos legibles y se añade recuperación de copia. Queda pendiente validar el cambio desplegado.
+
 ## 2026-12-11
 
 - Se integran las partidas narrativas en la ficha del evento, con botón superior de registro y acceso de organización a la revisión (`BH-024`).

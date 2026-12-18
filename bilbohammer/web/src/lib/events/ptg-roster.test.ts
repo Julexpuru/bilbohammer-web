@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { battleGlory, canAccessPtgRoster, emptyPtgRoster, ptgRosterSchema, renownRank, rosterWarnings, type PtgUnit } from "./ptg-roster";
+import { battleGlory, canAccessPtgRoster, describePtgRosterIssue, emptyPtgRoster, ptgRosterSchema, renownRank, rosterWarnings, type PtgUnit } from "./ptg-roster";
 
 const unit = (id: string, role: PtgUnit["role"], group: PtgUnit["group"]): PtgUnit => ({ id, role, group, name: "", warscroll: "", size: "", points: 100, path: "", renown: 0, wounds: 0, scars: "", abilities: "", improvements: "", lore: "" });
 describe("reglas de roster de Tierras Arruinadas", () => {
@@ -28,5 +28,11 @@ describe("reglas de roster de Tierras Arruinadas", () => {
     expect(canAccessPtgRoster(false, 1, { userId: 1, status: "CANCELLED" })).toBe(false);
     expect(canAccessPtgRoster(true, 2, { userId: 1, status: "CANCELLED" })).toBe(true);
     expect(canAccessPtgRoster(true, 2, null)).toBe(false);
+  });
+  it("admite trasfondos extensos e identifica los campos que superan el límite", () => {
+    expect(ptgRosterSchema.safeParse({ ...emptyPtgRoster(), lore: "a".repeat(6000) }).success).toBe(true);
+    const invalid = ptgRosterSchema.safeParse({ ...emptyPtgRoster(), units: [{ ...unit("1", "UNIT", "GENERAL"), size: "a".repeat(101) }] });
+    expect(invalid.success).toBe(false);
+    if (!invalid.success) expect(describePtgRosterIssue(invalid.error.issues[0])).toBe("Unidad 1: tamaño supera el máximo de 100 caracteres.");
   });
 });

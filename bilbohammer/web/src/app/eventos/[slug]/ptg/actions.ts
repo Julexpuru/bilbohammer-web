@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
-import { ptgRosterSchema } from "@/lib/events/ptg-roster";
+import { describePtgRosterIssue, MAX_PTG_ROSTER_BYTES, ptgRosterSchema } from "@/lib/events/ptg-roster";
 import { ptgAccess } from "./access";
 import { createUserNotification } from "@/lib/notifications";
 import { UserNotificationType } from "@prisma/client";
@@ -13,20 +14,38 @@ const refresh = (slug: string) => { if (/^[a-zA-Z0-9-]+$/.test(slug)) { revalida
 
 export async function saveRoster(form: FormData) {
   const eventId = str(form, "eventId"), registrationId = str(form, "registrationId");
-  await ptgAccess(eventId, registrationId);
-  const raw = str(form, "data");
-  if (raw.length > 200000) throw new Error("El roster supera el tamaño permitido.");
-  const data = ptgRosterSchema.parse(JSON.parse(raw));
-  const revision = Number(str(form, "revision"));
-  if (!Number.isInteger(revision) || revision < -1) throw new Error("Revisión no válida.");
-  if (revision === -1) {
-    try { await prisma.ptgRoster.create({ data: { eventId, registrationId, data } }); }
-    catch (error) { if (typeof error === "object" && error && "code" in error && error.code === "P2002") throw new Error("El roster ya ha sido creado. Recarga antes de guardar."); throw error; }
-  } else {
-    const updated = await prisma.ptgRoster.updateMany({ where: { eventId, registrationId, revision }, data: { data, revision: { increment: 1 } } });
-    if (!updated.count) throw new Error("El roster ha cambiado en otra sesión. Recarga antes de guardar.");
+  try {
+    await ptgAccess(eventId, registrationId);
+  } catch (error) {
+    const incidentId = randomUUID();
+    console.error("[ptg] No se pudo comprobar el acceso al roster", { incidentId, errorName: error instanceof Error ? error.name : "unknown" });
+    return { ok: false as const, error: `No se pudo comprobar tu acceso. Comprueba tu sesión y tus permisos. Código: ${incidentId}` };
   }
-  refresh(str(form, "slug"));
+  const raw = str(form, "data");
+  if (new TextEncoder().encode(raw).byteLength > MAX_PTG_ROSTER_BYTES) return { ok: false as const, error: "El roster supera el tamaño permitido. Reduce su contenido antes de guardar." };
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return { ok: false as const, error: "No se han podido leer los datos del roster. Conserva una copia de los textos e inténtalo de nuevo." }; }
+  const validation = ptgRosterSchema.safeParse(parsed);
+  if (!validation.success) return { ok: false as const, error: describePtgRosterIssue(validation.error.issues[0]) };
+  const revisionRaw = str(form, "revision"), revision = Number(revisionRaw);
+  if (!revisionRaw || !Number.isInteger(revision) || revision < -1) return { ok: false as const, error: "No se ha podido comprobar la versión del roster. Copia los cambios antes de recargar." };
+  try {
+    if (revision === -1) {
+      await prisma.ptgRoster.create({ data: { eventId, registrationId, data: validation.data } });
+    } else {
+      const updated = await prisma.ptgRoster.updateMany({ where: { eventId, registrationId, revision }, data: { data: validation.data, revision: { increment: 1 } } });
+      if (!updated.count) return { ok: false as const, error: "El roster ha cambiado en otra sesión. Copia los cambios antes de recargar para no perderlos." };
+    }
+  } catch (error) {
+    if (typeof error === "object" && error && "code" in error && error.code === "P2002") return { ok: false as const, error: "El roster ya existe. Copia los cambios antes de recargar para no perderlos." };
+    const incidentId = randomUUID();
+    const code = typeof error === "object" && error && "code" in error && typeof error.code === "string" ? error.code : undefined;
+    console.error("[ptg] No se pudo guardar el roster", { incidentId, code, errorName: error instanceof Error ? error.name : "unknown" });
+    return { ok: false as const, error: `No se pudo guardar el roster. Conserva esta página y comunica el código ${incidentId} a la organización.` };
+  }
+  try { refresh(str(form, "slug")); }
+  catch { console.error("[ptg] Roster guardado; no se pudo actualizar la caché"); }
+  return { ok: true as const };
 }
 
 export async function addGlory(form: FormData) {

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import EventStatusBadge from "@/components/events/EventStatusBadge";
@@ -245,14 +246,14 @@ export default async function EventDetailPage({
       enabled: event.showTabChronicle && event.showRecap && Boolean(event.recap?.trim()),
     },
     {
-      id: "galeria",
-      label: "Galería",
-      enabled: event.showTabGallery && event.showGallery,
-    },
-    {
       id: "ubicacion",
       label: "Ubicación",
       enabled: event.showTabLocation && event.showLocation && locationAvailable,
+    },
+    {
+      id: "galeria",
+      label: "Galería",
+      enabled: event.showTabGallery && event.showGallery,
     },
   ];
 
@@ -521,8 +522,9 @@ export default async function EventDetailPage({
             const isActive = tab.id === activeTab;
             const href = tab.id === defaultTab ? baseHref : `${baseHref}?tab=${tab.id}`;
             return (
+              <Fragment key={tab.id}>
+              {tab.id === "partidas" && canAccessPtg && <Link href={`${baseHref}/ptg`} className="rounded-full border border-white/10 px-4 py-2 text-xs uppercase tracking-[0.3em] text-[var(--muted)] hover:border-white/40 hover:text-white">Army roster</Link>}
               <Link
-                key={tab.id}
                 href={href}
                 scroll={false}
                 prefetch={false}
@@ -534,9 +536,9 @@ export default async function EventDetailPage({
               >
                 {tab.label}
               </Link>
+              </Fragment>
             );
           })}
-          {canAccessPtg && <Link href={`${baseHref}/ptg`} className="rounded-full border border-white/10 px-4 py-2 text-xs uppercase tracking-[0.3em] text-[var(--muted)] hover:border-white/40 hover:text-white">Army roster</Link>}
         </nav>
       )}
 

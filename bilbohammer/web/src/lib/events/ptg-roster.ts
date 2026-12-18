@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-const text = z.string().max(5000);
+export const MAX_PTG_ROSTER_BYTES = 500000;
+const text = z.string().max(30000);
 export const ptgUnitSchema = z.object({
   id: z.string().min(1).max(100), name: z.string().max(200), warscroll: z.string().max(200),
   group: z.enum(["GENERAL", "REGIMENT_1", "REGIMENT_2", "REGIMENT_3", "REGIMENT_4", "AUXILIARY", "GHYRAN"]),
@@ -18,6 +19,25 @@ export const ptgRosterSchema = z.object({
 });
 export type PtgRosterData = z.infer<typeof ptgRosterSchema>;
 export type PtgUnit = PtgRosterData["units"][number];
+const rosterFieldLabels: Record<string, string> = {
+  armyName: "Nombre del ejército", faction: "Facción", alliance: "Gran alianza", formation: "Formación de batalla",
+  factionTerrain: "Terreno de facción", spells: "Hechizos y saberes", prayers: "Plegarias", manifestations: "Manifestaciones",
+  anvil: "Yunque de la Apoteosis", ghyranPlace: "Lugar de Ghyran", ghyranPlacePoints: "Coste del Lugar de Ghyran",
+  ghyranRegiment: "Regimiento de Ghyran", lore: "Trasfondo", name: "Nombre propio", warscroll: "Warscroll",
+  size: "Tamaño", path: "Sendero", points: "Coste en puntos", renown: "Puntos de renombre", wounds: "Heridas de batalla",
+  scars: "Cicatrices", abilities: "Habilidades", improvements: "Mejoras", units: "Unidades",
+};
+export function describePtgRosterIssue(issue: z.ZodIssue): string {
+  const index = issue.path[0] === "units" && typeof issue.path[1] === "number" ? issue.path[1] + 1 : null;
+  const key = String(issue.path[index == null ? 0 : 2] ?? "");
+  const label = rosterFieldLabels[key] ?? "Datos del roster";
+  const location = index == null ? label : `Unidad ${index}: ${label.toLowerCase()}`;
+  if (issue.code === "too_big" && issue.type === "string") return `${location} supera el máximo de ${issue.maximum} caracteres.`;
+  if (issue.code === "too_big" && issue.type === "array") return `${location}: el máximo es ${issue.maximum}.`;
+  if (["points", "renown", "wounds", "ghyranPlacePoints"].includes(key)) return `${location} debe ser un número entero entre 0 y 100000.`;
+  if (issue.code === "custom") return issue.message;
+  return `${location}: revisa el valor introducido.`;
+}
 export function canAccessPtgRoster(canManage: boolean, userId: number, registration: { userId: number | null; status: string } | null) {
   return Boolean(registration && (canManage || (registration.userId === userId && registration.status !== "CANCELLED")));
 }

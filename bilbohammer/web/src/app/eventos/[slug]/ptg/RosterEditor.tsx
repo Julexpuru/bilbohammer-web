@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { battleGlory, emptyPtgRoster, renownRank, rosterWarnings, type PtgRosterData, type PtgUnit } from "@/lib/events/ptg-roster";
+import { battleGlory, describePtgRosterIssue, emptyPtgRoster, MAX_PTG_ROSTER_BYTES, ptgRosterSchema, renownRank, rosterWarnings, type PtgRosterData, type PtgUnit } from "@/lib/events/ptg-roster";
 import { saveRoster, addGlory } from "./actions";
 
 const input = "w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm";
@@ -17,16 +17,53 @@ export default function RosterEditor({ initial, revision, entries, eventId, regi
   const [opponentPoints, setOpponentPoints] = useState(1000), [outcome, setOutcome] = useState<"none" | "major" | "minor">("none"), [alive, setAlive] = useState(false), [painted, setPainted] = useState(false);
   const router = useRouter();
   const base = () => { const f = new FormData(); f.set("eventId", eventId); f.set("registrationId", registrationId); f.set("slug", slug); return f; };
-  const change = (patch: Partial<PtgRosterData>) => { setRoster((current) => ({ ...current, ...patch })); setDirty(true); };
+  const change = (patch: Partial<PtgRosterData>) => { setRoster((current) => ({ ...current, ...patch })); setDirty(true); setMessage(""); };
   const changeUnit = (id: string, patch: Partial<PtgUnit>) => change({ units: roster.units.map((unit) => unit.id === id ? { ...unit, ...patch } : unit) });
   const total = roster.units.reduce((sum, unit) => sum + unit.points, 0) + roster.ghyranPlacePoints;
   const balance = entries.reduce((sum, entry) => sum + entry.amount, 0);
   const earned = entries.reduce((sum, entry) => sum + Math.max(0, entry.amount), 0);
   const warnings = rosterWarnings(roster);
-  async function save() { setBusy(true); setError(""); try { const f = base(); f.set("revision", String(revision)); f.set("data", JSON.stringify(roster)); await saveRoster(f); setDirty(false); setMessage("Roster guardado."); router.refresh(); } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar."); } finally { setBusy(false); } }
-  return <div className="space-y-5">
-    <div className="flex flex-wrap items-center gap-3"><button className={button} type="button" disabled={busy || (!dirty && revision !== -1)} onClick={save}>Guardar roster</button>{dirty && <span className="text-amber-200">Cambios sin guardar</span>}<span className="text-sm">Puntos de unidades y Lugar de Ghyran: {total}</span></div>
-    {error && <p role="alert" className="text-red-300">{error}</p>}{message && <p role="status" className="text-emerald-300">{message}</p>}
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  async function save() {
+    setError(""); setMessage("");
+    const validation = ptgRosterSchema.safeParse(roster);
+    if (!validation.success) { setError(describePtgRosterIssue(validation.error.issues[0])); return; }
+    const serialized = JSON.stringify(validation.data);
+    if (new TextEncoder().encode(serialized).byteLength > MAX_PTG_ROSTER_BYTES) { setError("El roster supera el tamaño permitido. Reduce su contenido antes de guardar."); return; }
+    setBusy(true);
+    try {
+      const f = base(); f.set("revision", String(revision)); f.set("data", serialized);
+      const result = await saveRoster(f);
+      if (!result.ok) { setError(result.error); return; }
+      setDirty(false); setMessage("Roster guardado."); router.refresh();
+    } catch {
+      setError("No se pudo completar el guardado. Conserva una copia de los datos antes de recargar y consulta con la organización.");
+    } finally { setBusy(false); }
+  }
+  function downloadDraft() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(roster, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a"); link.href = url; link.download = "roster-bilbohammer.json"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return <fieldset disabled={busy} className="space-y-5">
+    <div className="flex flex-wrap items-center gap-3"><button className={button} type="button" disabled={busy || (!dirty && revision !== -1)} onClick={save}>Guardar roster</button><label className={`${button} cursor-pointer`}>Recuperar copia<input className="sr-only" type="file" accept="application/json,.json" onChange={async (event) => {
+      const input = event.currentTarget, file = input.files?.[0];
+      if (!file) return;
+      try {
+        if (file.size > 1000000) throw new Error("La copia supera el tamaño permitido.");
+        const parsed = ptgRosterSchema.safeParse(JSON.parse(await file.text()));
+        if (!parsed.success) throw new Error(describePtgRosterIssue(parsed.error.issues[0]));
+        if (!window.confirm("La copia sustituirá el contenido que estás editando. Al guardar reemplazará el roster actual. ¿Quieres cargarla?")) return;
+        setRoster(parsed.data); setDirty(true); setError(""); setMessage("Copia cargada. Revisa los datos y guarda el roster.");
+      } catch (error) { setError(error instanceof Error && !(error instanceof SyntaxError) ? error.message : "No se pudo leer la copia del roster."); }
+      finally { input.value = ""; }
+    }} /></label>{dirty && <span className="text-amber-200">Cambios sin guardar</span>}<span className="text-sm">Puntos de unidades y Lugar de Ghyran: {total}</span></div>
+    {error && <div role="alert" className="space-y-2 text-red-300"><p>{error}</p><button type="button" className={button} onClick={downloadDraft}>Descargar copia del roster</button></div>}{message && <p role="status" className="text-emerald-300">{message}</p>}
     <section className="space-y-3 rounded-2xl border border-white/10 p-4"><h2 className="text-xl font-semibold">Ejército</h2><div className="grid gap-3 sm:grid-cols-2">{([ ["armyName", "Nombre del ejército"], ["faction", "Facción"], ["alliance", "Gran alianza"], ["formation", "Formación de batalla"] ] as const).map(([key, label]) => <label key={key} className="text-sm">{label}<input className={input} value={roster[key]} maxLength={200} onChange={(e) => change({ [key]: e.target.value })} /></label>)}</div><label className="block text-sm">Terreno de facción<textarea className={input} value={roster.factionTerrain} onChange={(e) => change({ factionTerrain: e.target.value })} /></label></section>
     <section className="space-y-3 rounded-2xl border border-white/10 p-4"><h2 className="text-xl font-semibold">Regimientos y unidades</h2><label className="block text-sm"><input type="checkbox" checked={roster.initial} onChange={(e) => change({ initial: e.target.checked })} /> Estoy preparando el ejército inicial</label><p className="text-sm text-[var(--muted)]">Los avisos ayudan a revisar las bases; puedes guardar el roster mientras lo preparas.</p>{warnings.map((w) => <p key={w} className="text-sm text-amber-200">{w}</p>)}
       {roster.units.map((u) => <details key={u.id} className="rounded-xl border border-white/10 p-3"><summary className="cursor-pointer font-semibold">{u.name || u.warscroll || "Nueva unidad"} · {groups.find(([v]) => v === u.group)?.[1]} · {renownRank(u.renown)}</summary><div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -46,5 +83,5 @@ export default function RosterEditor({ initial, revision, entries, eventId, regi
     </section>
     <section className="space-y-3 rounded-2xl border border-white/10 p-4"><h2 className="text-xl font-semibold">Saberes y personalización</h2>{([ ["spells", "Hechizos y saberes"], ["prayers", "Plegarias"], ["manifestations", "Manifestaciones"], ["anvil", "Yunque de la Apoteosis y puntos de destino"], ["ghyranPlace", "Lugar de Ghyran"], ["ghyranRegiment", "Regimiento de Ghyran y reglas"], ["lore", "Trasfondo del ejército"] ] as const).map(([key, label]) => <label key={key} className="block text-sm">{label}<textarea className={input} rows={3} value={roster[key]} onChange={(e) => change({ [key]: e.target.value })} /></label>)}<label className="block text-sm">Coste del Lugar de Ghyran<input className={input} type="number" min="0" max="100000" value={roster.ghyranPlacePoints} onChange={(e) => change({ ghyranPlacePoints: Number(e.target.value) })} /></label></section>
     <button className={button} type="button" disabled={busy || (!dirty && revision !== -1)} onClick={save}>Guardar roster</button>
-  </div>;
+  </fieldset>;
 }
