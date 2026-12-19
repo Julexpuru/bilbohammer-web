@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { GamesSection } from "@/components/profile/GamesSection";
 import { EventsTabs } from "@/components/profile/EventsTabs";
 import { toUiId } from "@/lib/games_helpers";
-import { gameIconPath } from "@/lib/games";
+import { enumFactionToUi, FACTIONS, gameIconPath } from "@/lib/games";
 import { assetUrl } from "@/lib/assets";
 import { Avatar } from "@/components/profile/Avatar";
 import { auth } from "@/lib/auth";
@@ -68,7 +68,7 @@ export default async function Page() {
 
   const factions: Record<string, string[]> = {
     w40k: Array.isArray(user.faccionesW40K) ? (user.faccionesW40K as any[]).map((x) => toUiId(String(x))) : [],
-    aos: Array.isArray(user.faccionesAoS) ? (user.faccionesAoS as any[]).map((x) => toUiId(String(x))) : [],
+    aos: Array.isArray(user.faccionesAoS) ? user.faccionesAoS.map(x => enumFactionToUi("aos", x)) : [],
     tow: Array.isArray(user.faccionesTOW) ? (user.faccionesTOW as any[]).map((x) => toUiId(String(x))) : [],
   };
 
@@ -82,7 +82,7 @@ export default async function Page() {
         slug === "w40k"
           ? factions.w40k.map((fid) => ({ id: fid, name: fid.replace(/_/g, " ").toUpperCase() }))
           : slug === "aos"
-          ? factions.aos.map((fid) => ({ id: fid, name: fid.replace(/_/g, " ").toUpperCase() }))
+          ? factions.aos.map(id => ({ id, name: FACTIONS.aos.find(f => f.id === id)?.name ?? id }))
           : slug === "tow"
           ? factions.tow.map((fid) => ({ id: fid, name: fid.replace(/_/g, " ").toUpperCase() }))
           : [];

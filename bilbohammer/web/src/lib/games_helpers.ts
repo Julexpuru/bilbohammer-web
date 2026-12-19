@@ -79,6 +79,7 @@ export const FACTIONS_UI: Record<"w40k" | "aos" | "tow", { id: string; name: str
   }),
 
   aos: [
+    "KHAZALITE_HOLDS",
     "STORMCAST",
     "SLAVES_TO_DARKNESS",
     "SOULBLIGHT_GRAVELORDS",

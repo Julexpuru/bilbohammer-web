@@ -184,6 +184,7 @@ export async function PUT(request: Request, { params }: RouteParams) {
       const linksData = buildCreateMany(parsed.links, (link) => ({
         eventId: params.id,
         label: link.label,
+        description: link.description,
         url: link.url,
         visible: link.visible,
       }));

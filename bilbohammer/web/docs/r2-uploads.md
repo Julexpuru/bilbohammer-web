@@ -1,5 +1,13 @@
 # R2 uploads (presigned)
 
+## Imágenes privadas de BattleScrolls
+
+- Crear un bucket R2 privado, distinto del público, sin dominio público ni acceso r2.dev. Configurar en Render `STORAGE_PTG_PRIVATE_BUCKET` con su nombre. El cliente R2 del servidor debe tener permiso de lectura y escritura sobre ese bucket además de los permisos actuales.
+- Habilitar CORS en el bucket privado para PUT desde los orígenes HTTPS de la web que se utilicen, incluido `https://www.bilbohammer.es`, con la cabecera Content-Type. Los GET pasan por la aplicación con autorización por inscripción y sin caché pública.
+- El navegador sube mediante una URL de escritura firmada por 90 segundos. Se aceptan JPEG, PNG y WebP de hasta 8 MB, con un máximo de doce imágenes por apartado. Las copias del roster guardan las referencias vinculadas a la inscripción original.
+- Sin bucket privado se puede utilizar el resto del roster. No se utiliza la galería pública como alternativa. Quitar una referencia del roster no borra el objeto de R2. Pendiente definir limpieza de imágenes huérfanas y retención de copias.
+- Validar con dos jugadores y un organizador. El autor y la organización deben poder subir y ver las imágenes. El otro jugador y una sesión anónima deben recibir 403 al abrir la URL de lectura.
+
 ## Required environment variables
 - `STORAGE_BUCKET`
 - `STORAGE_REGION` (use `auto` for R2)

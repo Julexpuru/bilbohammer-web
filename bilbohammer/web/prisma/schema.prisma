@@ -900,7 +900,7 @@ enum FaccionesAoS {
   DAUGHTERSOFKHAINE
   DISCIPLESOFTZEENCH
   FLESHEATERS
-  FYRESLAYERS
+  KHAZALITE_HOLDS
   GLOOMSPITE
   HEDONITESOFSLAANESH
   HELMSMITHS_OF_HASHUT
@@ -1080,6 +1080,7 @@ model EventLink {
   id        String   @id @default(cuid())
   eventId   String
   label     String
+  description String?
   url       String
   visible   Boolean  @default(true)
   createdAt DateTime @default(now())

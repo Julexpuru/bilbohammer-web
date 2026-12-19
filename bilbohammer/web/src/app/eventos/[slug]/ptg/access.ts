@@ -6,6 +6,7 @@ import { userCanEditEvent } from "@/lib/roles";
 import { canAccessPtgRoster } from "@/lib/events/ptg-roster";
 
 export async function ptgAccess(eventId: string, registrationId?: string) {
+  if (!eventId || (registrationId !== undefined && !registrationId)) throw new Error("Falta la inscripción.");
   const session = await auth();
   const userId = resolveSessionUserId(session);
   if (userId == null) throw new Error("Necesitas iniciar sesión.");

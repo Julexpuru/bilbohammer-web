@@ -593,7 +593,10 @@ export default async function EventDetailPage({
                       rel="noreferrer"
                       className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm hover:border-white/40"
                     >
-                      <span className="font-medium text-white">{attachment.title}</span>
+                      <span className="min-w-0 pr-3 [overflow-wrap:anywhere]">
+                        <span className="font-medium text-white">{attachment.title}</span>
+                        {attachment.description && <span className="mt-1 block whitespace-pre-wrap text-[var(--muted)]">{attachment.description}</span>}
+                      </span>
                       <span className="text-xs uppercase tracking-[0.3em] text-[var(--muted)]">Descargar</span>
                     </a>
                   ))}
@@ -614,7 +617,10 @@ export default async function EventDetailPage({
                       rel="noreferrer"
                       className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/10 px-4 py-3 text-sm hover:border-white/40"
                     >
-                      <span className="font-medium text-white">{link.label}</span>
+                      <span className="min-w-0 pr-3 [overflow-wrap:anywhere]">
+                        <span className="font-medium text-white">{link.label}</span>
+                        {link.description && <span className="mt-1 block whitespace-pre-wrap text-[var(--muted)]">{link.description}</span>}
+                      </span>
                       <span className="text-xs uppercase tracking-[0.3em] text-[var(--muted)]">Abrir</span>
                     </a>
                   ))}

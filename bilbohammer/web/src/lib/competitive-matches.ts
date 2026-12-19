@@ -11,6 +11,7 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { canonicalFactionLabel } from "./faction-names";
 import {
   DEFAULT_PALADIN_FORMULA,
   evaluatePaladinFormula,
@@ -187,7 +188,7 @@ function normalizePlayers(players: CompetitivePlayerInput[]) {
       userId: player.userId ?? null,
       participantOrder: index + 1,
       displayName: displayName ?? `Jugador ${player.userId}`,
-      factionLabel,
+      factionLabel: canonicalFactionLabel(factionLabel),
       outcome: player.outcome,
       score: player.score,
     };

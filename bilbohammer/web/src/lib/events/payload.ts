@@ -26,6 +26,7 @@ export type AttachmentInput = {
 
 export type LinkInput = {
   label: string;
+  description: string | null;
   url: string;
   visible: boolean;
 };
@@ -348,7 +349,7 @@ export async function parseEventPayload(raw: RawPayload): Promise<ParsedEventPay
           const url = parseString(payload.url);
           if (!label || !url) return null;
           const visible = parseBoolean(payload.visible, true);
-          return { label, url, visible };
+          return { label, url, description: parseString(payload.description), visible };
         })
         .filter((entry): entry is LinkInput => Boolean(entry))
     : [];

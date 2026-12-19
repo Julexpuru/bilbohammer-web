@@ -2,6 +2,7 @@ import { EventRegistrationSource, EventRegistrationStatus, EventStatus, type Pri
 import type { Session } from "next-auth";
 
 import { prisma } from "@/lib/prisma";
+import { canonicalFactionLabel } from "./faction-names";
 
 export const ACTIVE_EVENT_REGISTRATION_STATUSES = [
   EventRegistrationStatus.INSCRITO,
@@ -32,6 +33,11 @@ export function resolveSessionUserId(session: Session | null | undefined): numbe
 export function normalizeRegistrationText(value: string | null | undefined, maxLength = 120) {
   const normalized = value?.trim() ?? "";
   return normalized.length ? normalized.slice(0, maxLength) : null;
+}
+
+export function registrationFaction(value: EventRegistrationPayload["factionLabel"]) {
+  const label = normalizeRegistrationText(value);
+  return label && canonicalFactionLabel(label);
 }
 
 export function parseEventRegistrationStatus(value: unknown): EventRegistrationStatus | null {

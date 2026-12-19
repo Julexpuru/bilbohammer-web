@@ -6,7 +6,7 @@ Prioridad: P2
 Área: eventos
 Owner: shared
 Origen: bases y roster de ejemplo facilitados por el usuario
-Última actualización: 2026-12-10
+Última actualización: 2026-12-19
 
 ## Alcance analizado
 
@@ -46,3 +46,14 @@ Origen: bases y roster de ejemplo facilitados por el usuario
 - Pendientes: flujo de roster inicial para aprobación, adjuntos privados, historial de revisiones de roster, modelado estructurado completo de Yunque y anexos de Ghyran, catálogos y validaciones de facción; nodos y desbloqueos individuales, final de campaña y premios. No se inventan los anexos ausentes.
 - La migración `20261210120000_ptg_rosters_and_battles` es nueva y está sin aplicar. Requiere probar con base real, R2, permisos y navegación en móvil antes de considerar terminada esta fase.
 - Han pasado 19 pruebas automatizadas y comprobaciones de compilación; en este entorno no hay base PostgreSQL accesible, por lo que la migración, autorizaciones reales, notificaciones y flujo completo siguen sin validar en ejecución.
+
+## Segunda etapa · 2026-12-19
+
+- Ejército incluye datos, regimientos y saberes. Pestañas independientes para BattleScrolls, personalización y gloria. Se conservan las unidades, grupos, textos, importes y copias anteriores. El selector deriva de FaccionesAoS y del catálogo de perfiles. BH-028 incluye la migración a Khazalite Holds y la compatibilidad con copias antiguas.
+- Cada subsección de BattleScrolls admite imágenes y notas enriquecidas. Consultar docs/r2-uploads.md para configurar el bucket privado. Las demás secciones del roster no lo requieren.
+- Registrar partida recoge el resultado común. Cada participante y la organización pueden anotar y corregir sus consecuencias privadas. El borrador pendiente se confirma expresamente tras aprobar la partida. Una partida rechazada no admite modificaciones ni aporta saldo. La confirmación posterior utiliza la clave de partida e inscripción y controla la versión y el saldo en una transacción. No se crean apuntes nuevos en el libro manual.
+- La gloria es de solo lectura en el roster. Se suman los movimientos previos y una secuencia confirmada por partida aprobada. Las devoluciones aumentan el saldo, separadas de la gloria ganada. Las correcciones reemplazan la versión vigente. Sin auditoría de versiones anteriores. Comprobar si ya se apuntó una partida a mano antes de confirmar. Falta acordar la gestión de premios iniciales fuera de partidas.
+- El modo asistido utiliza los puntos del rival y la perspectiva del participante. La secuencia captura las unidades al comenzar, permite tiradas de mesa, progresión, una expansión, retiradas, rituales y notas. Solo actualiza el historial de gloria. El jugador aplica los cambios a las fichas para evitar sobrescribir ediciones posteriores.
+- Referencias consultadas el 19 de diciembre de 2026 en [Blighted Wilds](https://wahapedia.ru/aos4/the-rules/blighted-wilds/) y los índices de facción, por ejemplo [Lumineth](https://wahapedia.ru/aos4/factions/lumineth-realm-lords/#PATH-TO-GLORY). Sugerencias locales editables, con traducciones orientativas. No hay sincronización, validación exhaustiva de elegibilidad ni catálogo completo de perfiles, costes o habilidades individuales. Revisar los nombres con los anexos del club.
+- Prevalecen las bases locales para expansión única por batalla, los 20 PG por pintado y la composición de regimientos. Se excluye al general de los laureados según el suplemento. Consultar si las recompensas específicas pueden retirar cicatrices pese a la permanencia indicada en el PDF.
+- Pruebas en PostgreSQL temporal sobre el esquema anterior y en componentes a 320 y 360 píxeles con servicios simulados. Falta revisión funcional con dos participantes, organización y R2 real. Probar una partida pendiente, aprobación, corrección, repetición, rechazo y una secuencia antigua. Validar que el rival no ve las notas privadas.

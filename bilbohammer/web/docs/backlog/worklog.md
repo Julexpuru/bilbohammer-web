@@ -4,6 +4,11 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-19
 
+- BH-028 sustituye Fyreslayers por Khazalite Holds. Se renombra el PNG original sin cambiar su contenido. Se han probado las dos migraciones nuevas en orden con datos ficticios en PostgreSQL.
+
+- BH-024 avanza con pestañas, regimientos, imágenes privadas en BattleScrolls, referencias por facción y secuencias individuales. El saldo se calcula desde los movimientos antiguos y las secuencias confirmadas de partidas aprobadas.
+- BH-027 incorpora las descripciones de archivos y enlaces. Migración aditiva probada en PostgreSQL temporal sobre el esquema previo. Pendientes las pruebas con R2 privado y usuarios reales.
+
 - Se investiga `BH-026`: un usuario recibe un error genérico al guardar el roster. El registro de Render confirma que un texto supera 5000 caracteres; se amplía el límite, se devuelven errores y conflictos legibles y se añade recuperación de copia. Queda pendiente validar el cambio desplegado.
 
 ## 2026-12-11

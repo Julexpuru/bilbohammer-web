@@ -103,6 +103,7 @@ async function mapEventToInitialData(event: LoadedEvent): Promise<EventFormIniti
     })),
     links: event.links.map((link) => ({
       label: link.label,
+      description: link.description,
       url: link.url,
       visible: link.visible,
     })),

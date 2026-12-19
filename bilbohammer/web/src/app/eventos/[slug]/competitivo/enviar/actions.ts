@@ -17,6 +17,7 @@ import {
 import { resolveSessionUserId } from "@/lib/event-registrations";
 import { buildEventSlug } from "@/lib/events/slug";
 import { FACTIONS } from "@/lib/games";
+import { canonicalFactionLabel } from "@/lib/faction-names";
 import { prisma } from "@/lib/prisma";
 import { userCanEditEvent } from "@/lib/roles";
 import { shouldApproveOrganizerReport } from "@/lib/events/report-approval";
@@ -145,8 +146,8 @@ export async function submitCompetitiveReportAction(formData: FormData) {
       throw new Error("Los puntos deben ser enteros no negativos.");
     }
 
-    const ownFaction = readString(formData, "ownFaction");
-    const opponentFaction = readString(formData, "opponentFaction");
+    const ownFaction = canonicalFactionLabel(readString(formData, "ownFaction"));
+    const opponentFaction = canonicalFactionLabel(readString(formData, "opponentFaction"));
     if (!ownFaction || !opponentFaction) {
       throw new Error("Las facciones de ambos jugadores son obligatorias.");
     }

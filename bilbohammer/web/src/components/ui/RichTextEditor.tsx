@@ -20,6 +20,8 @@ const TOOLBAR_ACTIONS: ToolbarAction[] = [
 ];
 
 type RichTextEditorProps = {
+  ariaLabel?: string;
+  preserveWhitespace?: boolean;
   value: string | null;
   onChange: (html: string) => void;
   placeholder?: string;
@@ -33,6 +35,8 @@ type RichTextEditorProps = {
  * para evitar introducir estilos inesperados.
  */
 export function RichTextEditor({
+  ariaLabel,
+  preserveWhitespace,
   value,
   onChange,
   placeholder,
@@ -59,8 +63,8 @@ export function RichTextEditor({
   const emitChange = useCallback(() => {
     if (!editorRef.current) return;
     const html = editorRef.current.innerHTML;
-    onChange(html.trim());
-  }, [onChange]);
+    onChange(preserveWhitespace ? html : html.trim());
+  }, [onChange, preserveWhitespace]);
 
   const handleInput = useCallback(() => {
     emitChange();
@@ -115,6 +119,8 @@ export function RichTextEditor({
           className="max-h-[360px] min-h-[180px] overflow-y-auto px-3 py-3 outline-none"
           contentEditable={!disabled}
           role="textbox"
+          aria-label={ariaLabel}
+          onDrop={preserveWhitespace ? (event) => event.preventDefault() : undefined}
           aria-multiline="true"
           aria-disabled={disabled}
           data-placeholder={placeholder}

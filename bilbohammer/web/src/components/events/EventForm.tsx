@@ -85,6 +85,7 @@ export type EventFormInitialData = {
   }[];
   links: {
     label: string;
+    description: string | null;
     url: string;
     visible: boolean;
   }[];
@@ -140,6 +141,7 @@ type AttachmentState = {
  type LinkState = {
   key: string;
   label: string;
+  description: string;
   url: string;
   visible: boolean;
 };
@@ -589,6 +591,7 @@ function buildInitialState(initialData?: EventFormInitialData): EventFormState {
     links: initialData.links.map((item) => ({
       key: generateKey(),
       label: item.label,
+      description: item.description ?? "",
       url: item.url,
       visible: item.visible,
     })),
@@ -1757,11 +1760,12 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
         }
         return {
           label,
+          description: item.description.trim() || null,
           url: sanitizeUrl(url),
           visible: item.visible,
         };
       })
-      .filter((item): item is { label: string; url: string; visible: boolean } => Boolean(item));
+      .filter((item): item is { label: string; description: string | null; url: string; visible: boolean } => Boolean(item));
 
     const preparedHighlights = state.highlights
       .map((item) => {
@@ -2852,7 +2856,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
                           ...prev,
                           links: [
                             ...prev.links,
-                            { key: generateKey(), label: "", url: "", visible: true },
+                            { key: generateKey(), label: "", description: "", url: "", visible: true },
                           ],
                         }))
                       }
@@ -2889,6 +2893,12 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
                               onChange={(event) => updateLink(link.key, { url: event.target.value })}
                               placeholder="https://..."
                             />
+                          </label>
+                          <label className="grid gap-1 md:col-span-2">
+                            <span className="text-xs uppercase tracking-[0.3em] text-[var(--muted)]">Descripción</span>
+                            <textarea rows={3} className="rounded-2xl border border-white/15 bg-black/40 px-3 py-2 text-sm focus:border-white/40 focus:outline-none"
+                              value={link.description} onChange={(event) => updateLink(link.key, { description: event.target.value })}
+                              placeholder="Notas adicionales sobre el enlace (opcional)" />
                           </label>
                           <div className="flex items-center justify-between md:col-span-2">
                             <label className="flex items-center gap-3 text-xs text-[var(--muted)]">

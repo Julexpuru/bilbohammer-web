@@ -13,6 +13,7 @@ import {
 import { createCompetitiveMatchReport, getCompetitiveEventSettings } from "@/lib/competitive-matches";
 import { extractEventIdFromSlug } from "@/lib/events/slug";
 import { FACTIONS, fallbackGameName } from "@/lib/games";
+import { canonicalFactionLabel } from "./faction-names";
 import { prisma } from "@/lib/prisma";
 
 type TelegramUser = {
@@ -244,7 +245,8 @@ function parseFactionFromUserText(text: string, payload: Pick<SessionPayload, "g
     return selected?.name ?? null;
   }
 
-  return catalog.find((faction) => faction.name === value)?.name ?? null;
+  const label = canonicalFactionLabel(value);
+  return catalog.find((faction) => faction.name === label)?.name ?? null;
 }
 
 function canonicalFactionFromStoredValue(value: string | null | undefined, payload: Pick<SessionPayload, "gameSlug" | "gameLegacyEnumKey">) {
@@ -254,7 +256,8 @@ function canonicalFactionFromStoredValue(value: string | null | undefined, paylo
   const catalog = factionCatalogForPayload(payload);
   if (!catalog) return normalized;
 
-  return catalog.find((faction) => faction.name === normalized || faction.id === normalized)?.name ?? null;
+  const label = canonicalFactionLabel(normalized);
+  return catalog.find((faction) => faction.name === label || faction.id === label)?.name ?? null;
 }
 
 function factionValidationMessage(
@@ -1360,7 +1363,8 @@ function validateQuickResultFactions(
   if (!catalog) return null;
 
   for (const player of parsed.players) {
-    const faction = catalog.find((entry) => entry.name === player.factionLabel);
+    const label = canonicalFactionLabel(player.factionLabel);
+    const faction = catalog.find((entry) => entry.name === label);
     if (!faction) {
       return [
         `La facción de ${player.displayName} debe coincidir con el catálogo de ${gameNameForPayload(payload)}.`,

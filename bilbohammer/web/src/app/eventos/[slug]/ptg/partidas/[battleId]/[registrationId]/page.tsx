@@ -3,17 +3,38 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { buildEventSlug, extractEventIdFromSlug } from "@/lib/events/slug";
 import { ptgAccess } from "../../../access";
-import { savePostBattle } from "../../../actions";
+import { ptgRosterSchema } from "@/lib/events/ptg-roster";
+import { gloryHistory, perspective, startAftermath } from "@/lib/events/ptg-aftermath";
+import { rosterHistory } from "../../../history";
+import AftermathEditor from "../../AftermathEditor";
 
 export const dynamic = "force-dynamic";
 export default async function PostBattlePage({ params }: { params: { slug: string; battleId: string; registrationId: string } }) {
   const eventId = extractEventIdFromSlug(params.slug);
   let access: Awaited<ReturnType<typeof ptgAccess>>;
   try { access = await ptgAccess(eventId, params.registrationId); } catch { notFound(); }
-  const battle = await prisma.ptgBattle.findFirst({ where: { id: params.battleId, eventId, OR: [{ playerRegistrationId: params.registrationId }, { rivalRegistrationId: params.registrationId }] }, select: { id: true, battlePlan: true, status: true } });
+  const registrationId = params.registrationId;
+  const battle = await prisma.ptgBattle.findFirst({
+    where: { id: params.battleId, eventId, OR: [{ playerRegistrationId: registrationId }, { rivalRegistrationId: registrationId }] },
+  });
   if (!battle) notFound();
-  const record = await prisma.ptgPostBattle.findUnique({ where: { battleId_registrationId: { battleId: battle.id, registrationId: params.registrationId } } });
-  const data = (record?.data ?? {}) as Record<string, string>;
+  const [record, roster, history] = await Promise.all([
+    prisma.ptgPostBattle.findUnique({ where: { battleId_registrationId: { battleId: battle.id, registrationId } } }),
+    prisma.ptgRoster.findFirst({ where: { registrationId, eventId }, select: { data: true } }),
+    rosterHistory(eventId, registrationId),
+  ]);
+  const { balance } = gloryHistory(history.entries, history.posts.filter(p => p.battleId !== battle.id));
+  const army = roster && ptgRosterSchema.parse(roster.data);
+  const { points, victory } = perspective(battle, registrationId);
+  const initial = startAftermath(record?.data, army?.units ?? [], points);
   const slug = buildEventSlug(eventId, access.event.title);
-  return <main className="container mx-auto max-w-3xl space-y-6 px-4 py-8"><Link className="underline" href={`/eventos/${slug}/ptg/partidas`}>Volver a partidas</Link><h1 className="text-3xl font-semibold">Secuencia posterior · {access.registration?.playerName}</h1><p className="text-sm text-[var(--muted)]">{battle.battlePlan} · {battle.status === "APPROVED" ? "Partida aprobada" : battle.status === "REJECTED" ? "Partida rechazada" : "Partida pendiente"}. Este registro es privado y no modifica automáticamente el roster ni los puntos de gloria.</p><form action={savePostBattle} className="space-y-4 rounded-2xl border border-white/10 p-4"><input type="hidden" name="eventId" value={eventId} /><input type="hidden" name="slug" value={slug} /><input type="hidden" name="registrationId" value={params.registrationId} /><input type="hidden" name="battleId" value={battle.id} /><label className="block">Forma de registro<select name="mode" defaultValue={data.mode || "manual"} className="w-full rounded-xl bg-black/30 p-2"><option value="manual">Registrar lo resuelto en mesa</option><option value="assisted">Usar ayuda de cálculo de gloria en el roster</option></select></label>{([ ["rewards", "Recompensas elegidas"], ["glory", "Paso 1 · Gloria ganada y detalles"], ["renown", "Paso 2 · Renombre por unidad y tiradas"], ["management", "Paso 3 · Cambios de ejército y gasto"], ["injuries", "Paso 4 · Descanso, heridas, cicatrices y curación"] ] as const).map(([key, label]) => <label key={key} className="block">{label}<textarea className="w-full rounded-xl border border-white/15 bg-black/30 p-2" rows={4} maxLength={5000} name={key} defaultValue={data[key] ?? ""} /></label>)}<button className="rounded-xl border border-white/20 px-4 py-2">Guardar secuencia</button></form></main>;
+  return <main className="container mx-auto max-w-3xl space-y-5 px-4 py-8">
+    <Link className="underline" href={`/eventos/${slug}?tab=partidas#revisar-partidas`}>Volver a partidas</Link>
+    <h1 className="text-2xl font-semibold">Consecuencias de {access.registration?.playerName}</h1>
+    <p>{battle.battlePlan} · {battle.playedAt.toISOString().slice(0, 10)} · {battle.status === "APPROVED" ? "Aprobada" : battle.status === "PENDING" ? "Pendiente" : "Rechazada"}</p>
+    <AftermathEditor key={battle.id + registrationId} {...{ initial, eventId, registrationId, balance, victory, points }}
+      faction={army?.faction ?? ""} battleId={battle.id} status={battle.status} plan={battle.battlePlan}
+      revision={record?.updatedAt.toISOString() ?? ""} confirmed={Boolean((record?.data as { confirmed?: boolean })?.confirmed)} />
+    <Link className="block underline" href={`/eventos/${slug}/ptg/roster/${registrationId}`}>Ir al roster</Link>
+  </main>;
 }

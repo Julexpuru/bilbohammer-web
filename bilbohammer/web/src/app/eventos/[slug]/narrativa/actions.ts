@@ -6,6 +6,7 @@ import { resolveSessionUserId } from "@/lib/event-registrations";
 import { prisma } from "@/lib/prisma";
 import { userCanEditEvent } from "@/lib/roles";
 import { mapSchema, readMap } from "@/lib/events/narrative-map";
+import { canonicalFactionLabel } from "@/lib/faction-names";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const limited = (form: FormData, key: string, max: number) => {
@@ -71,7 +72,7 @@ export async function saveGeneral(form: FormData) {
   if (!canManage && (!existing || !userId || existing.registration?.userId !== userId || existing.registration.status === "CANCELLED")) throw new Error("No autorizado.");
   const name = limited(form, "name", 200);
   if (!name) throw new Error("El nombre del general es obligatorio.");
-  const data = { name, faction: limited(form, "faction", 200) || null, imageUrl: imageUrl(form, "imageUrl"), background: limited(form, "background", 30000) || null, evolution: limited(form, "evolution", 30000) || null };
+  const data = { name, faction: canonicalFactionLabel(limited(form, "faction", 200)) || null, imageUrl: imageUrl(form, "imageUrl"), background: limited(form, "background", 30000) || null, evolution: limited(form, "evolution", 30000) || null };
   let registrationId = existing?.registrationId ?? null;
   if (canManage) {
     registrationId = value(form, "registrationId") || null;

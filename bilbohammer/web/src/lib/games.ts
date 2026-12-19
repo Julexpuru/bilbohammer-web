@@ -1,4 +1,5 @@
 import { assetUrl } from "@/lib/assets";
+import { isKhazaliteHolds, khazaliteHolds } from "./faction-names";
 
 // === Game metadata & factions ===
 // Slugs follow the icon filenames in /public/assets/icons/games/*.png
@@ -157,7 +158,7 @@ export const FACTIONS: Record<
     { id: "daughtersofkhaine", name: "Daughters of Khaine" },
     { id: "disciplesoftzeench", name: "Disciples of Tzeentch" },
     { id: "flesheaters", name: "Flesh Eater Courts" },
-    { id: "fyreslayers", name: "Fyreslayers" },
+    khazaliteHolds,
     { id: "gloomspite", name: "Gloomspite Gitz" },
     { id: "hedonitesofslaanesh", name: "Hedonites of Slaanesh" },
     {
@@ -223,7 +224,7 @@ const AOS_UI_TO_ENUM: Record<string, string> = {
   daughtersofkhaine: "DAUGHTERSOFKHAINE",
   disciplesoftzeench: "DISCIPLESOFTZEENCH",
   flesheaters: "FLESHEATERS",
-  fyreslayers: "FYRESLAYERS",
+  khazalite_holds: "KHAZALITE_HOLDS",
   gloomspite: "GLOOMSPITE",
   hedonitesofslaanesh: "HEDONITESOFSLAANESH",
   helmsmithsofhashut: "HELMSMITHS_OF_HASHUT",
@@ -274,12 +275,14 @@ const TOW_ENUM_TO_UI: Record<string, string> = Object.fromEntries(
 );
 
 export function uiFactionToEnum(game: "w40k" | "aos" | "tow", id: string): string {
+  if (game === "aos" && isKhazaliteHolds(id)) return "KHAZALITE_HOLDS";
   if (game === "aos") return AOS_UI_TO_ENUM[id] ?? toEnumKey(id);
   if (game === "tow") return TOW_UI_TO_ENUM[id] ?? toEnumKey(id);
   return toEnumKey(id);
 }
 
 export function enumFactionToUi(game: "w40k" | "aos" | "tow", value: string): string {
+  if (game === "aos" && isKhazaliteHolds(value)) return khazaliteHolds.id;
   if (game === "aos") return AOS_ENUM_TO_UI[value] ?? toUiId(value);
   if (game === "tow") return TOW_ENUM_TO_UI[value] ?? toUiId(value);
   return toUiId(value);
@@ -301,6 +304,7 @@ export function gameHeroPath(slug: string): string {
 // Factions live under /assets/icons/factions/{game}/{uiId}.png
 // W40K has a missing imperial_agents icon, reusing deathwatch.png
 export function factionIconPath(game: "w40k" | "aos" | "tow", uiId: string): string {
+  if (game === "aos" && isKhazaliteHolds(uiId)) uiId = khazaliteHolds.id;
   if (game === "w40k" && uiId === "imperial_agents") {
     return assetUrl(`/assets/icons/factions/${game}/deathwatch.png`);
   }

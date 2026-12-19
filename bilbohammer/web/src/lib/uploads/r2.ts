@@ -33,6 +33,20 @@ function getR2Config(): R2Config {
 }
 
 let cachedClient: S3Client | null = null;
+let signingClient: S3Client | null = null;
+
+// El cuerpo del PUT lo proporciona el navegador después de firmar.
+// Evita que el SDK firme el checksum de un cuerpo vacío.
+export function getR2UploadSigner() {
+  if (!signingClient) {
+    const { region, endpoint, accessKeyId, secretAccessKey } = getR2Config();
+    signingClient = new S3Client({
+      region, endpoint, credentials: { accessKeyId, secretAccessKey },
+      forcePathStyle: true, requestChecksumCalculation: "WHEN_REQUIRED",
+    });
+  }
+  return signingClient;
+}
 
 export function getR2Client() {
   if (cachedClient) return cachedClient;

@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import {
   normalizeListData,
   normalizeRegistrationText,
+  registrationFaction,
   parseEventRegistrationStatus,
   resolveSessionUserId,
   serializeRegistration,
@@ -77,7 +78,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     data: canManage
       ? {
           playerName,
-          factionLabel: normalizeRegistrationText(payload.factionLabel),
+          factionLabel: registrationFaction(payload.factionLabel),
           status,
           notes: normalizeRegistrationText(payload.notes, 500),
           listData: normalizeListData(payload.listData),

@@ -1,0 +1,42 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ptgAccess } from "@/app/eventos/[slug]/ptg/access";
+import { POST, GET } from "./route";
+
+vi.mock("@/app/eventos/[slug]/ptg/access", () => ({ ptgAccess: vi.fn() }));
+
+const context = { params: { eventId: "e", registrationId: "r" } };
+function request(type = "image/png", size = 123) {
+  return new Request("https://example.org", { method: "POST", body: JSON.stringify({ type, size }) });
+}
+
+describe("imágenes privadas del roster", () => {
+  beforeEach(() => {
+    vi.stubEnv("STORAGE_PTG_PRIVATE_BUCKET", "private-test");
+    vi.stubEnv("STORAGE_BUCKET", "public-test");
+    vi.stubEnv("STORAGE_REGION", "auto");
+    vi.stubEnv("STORAGE_ENDPOINT", "http://localhost:9000");
+    vi.stubEnv("STORAGE_ACCESS_KEY", "fixture");
+    vi.stubEnv("STORAGE_SECRET_KEY", "fixture");
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
+  it("autoriza cada lectura y escritura por evento e inscripción", async () => {
+    vi.mocked(ptgAccess).mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error());
+    expect((await POST(request(), context)).status).toBe(403);
+    expect((await GET(new Request("https://example.org"), context)).status).toBe(403);
+    expect(ptgAccess).toHaveBeenCalledWith("e", "r");
+  });
+  it("rechaza el bucket público, tipos activos e imágenes demasiado grandes", async () => {
+    expect((await POST(request("image/svg+xml"), context)).status).toBe(400);
+    expect((await POST(request("image/jpeg", 9000000), context)).status).toBe(400);
+    vi.stubEnv("STORAGE_PTG_PRIVATE_BUCKET", "public-test");
+    expect((await POST(request(), context)).status).toBe(503);
+  });
+  it("firma el tamaño y tipo para una clave privada sin checksum de cuerpo vacío", async () => {
+    const response = await POST(request(), context);
+    const { id, uploadUrl } = await response.json();
+    const url = new URL(uploadUrl);
+    expect(url.pathname).toBe("/private-test/ptg/e/r/" + id);
+    expect(url.searchParams.get("X-Amz-SignedHeaders")).toContain("content-length;content-type");
+    expect(url.searchParams.has("x-amz-checksum-crc32")).toBe(false);
+  });
+});

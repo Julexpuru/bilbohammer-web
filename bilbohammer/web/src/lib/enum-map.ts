@@ -1,4 +1,5 @@
 import { FaccionesW40K, FaccionesAoS, FaccionesTOW } from "@prisma/client";
+import { isKhazaliteHolds } from "./faction-names";
 
 function normalize(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -51,6 +52,7 @@ export function uiFactionToEnumW40K(id: string): string | null {
   return findEnumKey(W40K_KEYS, id, W40K_ALIAS);
 }
 export function uiFactionToEnumAoS(id: string): string | null {
+  if (isKhazaliteHolds(id)) return "KHAZALITE_HOLDS";
   return findEnumKey(AOS_KEYS, id, AOS_ALIAS);
 }
 export function uiFactionToEnumTOW(id: string): string | null {

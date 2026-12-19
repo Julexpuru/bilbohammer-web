@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { toEnumKey, toUiId } from "@/lib/games_helpers";
+import { enumFactionToUi, uiFactionToEnum } from "@/lib/games";
 import { loadActiveGames, resolveGameIdsFromInput } from "@/lib/game-catalog";
 
 export const runtime = "nodejs";
@@ -75,7 +76,9 @@ export async function PATCH(req: Request) {
 
   const factions = body.factions;
   const w40k = factions ? mapUiListToEnum(factions["w40k"] || [], allowedW40K) : undefined;
-  const aos = factions ? mapUiListToEnum(factions["aos"] || [], allowedAoS) : undefined;
+  const aos = factions
+    ? Array.from(new Set(mapUiListToEnum((factions.aos ?? []).map(id => uiFactionToEnum("aos", id)), allowedAoS)))
+    : undefined;
   const tow = factions
     ? mapUiListToEnum(factions["tow"] || [], allowedTOW.concat(["HIGH_ELVES", "HIGHELVES"]))
     : undefined;
@@ -175,7 +178,7 @@ export async function GET() {
       ? (user.faccionesW40K as any[]).map((e: any) => toUiId(String(e)))
       : [],
     faccionesAoS: Array.isArray(user.faccionesAoS)
-      ? (user.faccionesAoS as any[]).map((e: any) => toUiId(String(e)))
+      ? user.faccionesAoS.map(e => enumFactionToUi("aos", e))
       : [],
     faccionesTOW: Array.isArray(user.faccionesTOW)
       ? (user.faccionesTOW as any[]).map((e: any) => toUiId(String(e)))

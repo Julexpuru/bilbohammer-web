@@ -12,6 +12,7 @@ import {
 
 import prisma from "../src/lib/prisma";
 import { slugify } from "../src/lib/slugify";
+import { canonicalFactionLabel } from "../src/lib/faction-names";
 
 type CsvRow = Record<string, string>;
 
@@ -266,7 +267,7 @@ async function resolveUserByEmail(email: string | null, field: string, rowNumber
 
 async function resolvePlayer(row: CsvRow, prefix: "player_1" | "player_2", rowNumber: number): Promise<ResolvedPlayer> {
   const displayName = required(row, `${prefix}_name`, rowNumber);
-  const factionLabel = required(row, `${prefix}_faction`, rowNumber);
+  const factionLabel = canonicalFactionLabel(required(row, `${prefix}_faction`, rowNumber));
   const outcome = parseOutcome(required(row, `${prefix}_outcome`, rowNumber), rowNumber);
   const score = parseRequiredScore(required(row, `${prefix}_score`, rowNumber), `${prefix}_score`, rowNumber);
   const userId = await resolveUserByEmail(optional(row, `${prefix}_email`), `${prefix}_email`, rowNumber);

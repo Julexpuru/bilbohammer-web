@@ -10,6 +10,10 @@ Captura rapida de ideas todavia no refinadas.
 
 ## Entradas
 
+- 2026-12-19 · Descripciones de recursos y segunda fase del roster trasladadas a BH-027 y BH-024.
+- 2026-12-19 · Cambio global de Fyreslayers a Khazalite Holds confirmado y trasladado a BH-028.
+- 2026-12-19 · La reconstrucción completa de PostgreSQL falla al recrear Rol en 20251126100000_juego_organizado_base. Revisar la línea base de migraciones para nuevas instalaciones sin alterar el histórico desplegado.
+
 - [ ] Convertido en `BH-022`: eventos narrativos modulares con capítulos, generales, galería y mapa de campaña.
 - [ ] Convertido en `BH-008`: vista publica de mesa por QR con informacion de juego, escenografia, layout y calendario diario.
 - [x] Cerrado como `BH-001`: se elimina el placeholder de `/admin`.

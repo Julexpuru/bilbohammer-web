@@ -1,19 +1,27 @@
 import { z } from "zod";
+import { canonicalFactionLabel } from "../faction-names";
 
 export const MAX_PTG_ROSTER_BYTES = 500000;
 const text = z.string().max(30000);
+const groupSchema = z.enum(["GENERAL", "REGIMENT_1", "REGIMENT_2", "REGIMENT_3", "REGIMENT_4", "AUXILIARY", "GHYRAN"]);
+const images = z.array(z.string().uuid()).max(12).default([]);
+export const scrollKeys = ["anvil", "ghyranPlace", "ghyranRegiment"] as const;
+export type ScrollKey = typeof scrollKeys[number];
 export const ptgUnitSchema = z.object({
   id: z.string().min(1).max(100), name: z.string().max(200), warscroll: z.string().max(200),
-  group: z.enum(["GENERAL", "REGIMENT_1", "REGIMENT_2", "REGIMENT_3", "REGIMENT_4", "AUXILIARY", "GHYRAN"]),
+  group: groupSchema,
   role: z.enum(["GENERAL", "HERO", "UNIT"]), size: z.string().max(100), points: z.number().int().min(0).max(100000),
   path: z.string().max(200), renown: z.number().int().min(0).max(100000), wounds: z.number().int().min(0).max(100000),
   scars: text, abilities: text, improvements: text, lore: text,
 });
 export const ptgRosterSchema = z.object({
-  version: z.literal(1), armyName: z.string().max(200), faction: z.string().max(200), alliance: z.string().max(200),
+  version: z.literal(1), armyName: z.string().max(200), faction: z.string().max(200).transform(canonicalFactionLabel), alliance: z.string().max(200),
   formation: z.string().max(200), factionTerrain: text, spells: text, prayers: text, manifestations: text,
   anvil: text, ghyranPlace: text, ghyranPlacePoints: z.number().int().min(0).max(100000).default(0), ghyranRegiment: text, lore: text, initial: z.boolean().default(true),
   units: z.array(ptgUnitSchema).max(100),
+  groups: z.array(groupSchema).max(7).default([]),
+  richText: z.boolean().default(false),
+  images: z.object({ anvil: images, ghyranPlace: images, ghyranRegiment: images }).default({}),
 }).superRefine((roster, ctx) => {
   if (new Set(roster.units.map((unit) => unit.id)).size !== roster.units.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Hay unidades duplicadas." });
 });
@@ -41,7 +49,30 @@ export function describePtgRosterIssue(issue: z.ZodIssue): string {
 export function canAccessPtgRoster(canManage: boolean, userId: number, registration: { userId: number | null; status: string } | null) {
   return Boolean(registration && (canManage || (registration.userId === userId && registration.status !== "CANCELLED")));
 }
-export const emptyPtgRoster = (): PtgRosterData => ({ version: 1, armyName: "", faction: "", alliance: "", formation: "", factionTerrain: "", spells: "", prayers: "", manifestations: "", anvil: "", ghyranPlace: "", ghyranPlacePoints: 0, ghyranRegiment: "", lore: "", initial: true, units: [] });
+export const emptyPtgRoster = (): PtgRosterData => ptgRosterSchema.parse({ version: 1, armyName: "", faction: "", alliance: "", formation: "", factionTerrain: "", spells: "", prayers: "", manifestations: "", anvil: "", ghyranPlace: "", ghyranPlacePoints: 0, ghyranRegiment: "", lore: "", initial: true, units: [] });
+
+// Las copias antiguas contienen texto libre. Solo se reconocen etiquetas de
+// formato sin atributos, también al recuperar una copia externa del editor.
+export function rosterHtml(value: string, rich: boolean) {
+  if (!rich) return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r?\n/g, "<br>");
+  return value.split(/(<\/?(?:b|i|u|strong|em|div|p|ol|ul|li|br)>)/gi)
+    .map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/>/g, "&gt;")).join("");
+}
+
+export function forRosterEditor(data: PtgRosterData): PtgRosterData {
+  const roster = structuredClone(data);
+  for (const key of ["factionTerrain", "spells", "prayers", "manifestations", ...scrollKeys, "lore"] as const)
+    roster[key] = rosterHtml(roster[key], data.richText);
+  for (const unit of roster.units) {
+    for (const key of ["abilities", "scars", "improvements", "lore"] as const)
+      unit[key] = rosterHtml(unit[key], data.richText);
+  }
+  const existing = new Set([...roster.groups, ...roster.units.map(u => u.group)]);
+  if (existing.size) existing.add("GENERAL");
+  roster.groups = groupSchema.options.filter(key => existing.has(key));
+  roster.richText = true;
+  return roster;
+}
 export function renownRank(points: number): string {
   return points >= 45 ? "Legendaria" : points >= 30 ? "Poderosa" : points >= 15 ? "Élite" : points >= 5 ? "Aspirante" : "Sin rango";
 }

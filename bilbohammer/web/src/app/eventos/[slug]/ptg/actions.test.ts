@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyPtgRoster } from "@/lib/events/ptg-roster";
 
-const mocks = vi.hoisted(() => ({ access: vi.fn(), create: vi.fn(), updateMany: vi.fn(), revalidate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ access: vi.fn(), create: vi.fn(), updateMany: vi.fn(), revalidate: vi.fn(), transaction: vi.fn(), history: vi.fn() }));
 vi.mock("./access", () => ({ ptgAccess: mocks.access }));
-vi.mock("@/lib/prisma", () => ({ prisma: { ptgRoster: { create: mocks.create, updateMany: mocks.updateMany } } }));
+vi.mock("./history", () => ({ rosterHistory: mocks.history }));
+vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.transaction, ptgRoster: { create: mocks.create, updateMany: mocks.updateMany } } }));
 vi.mock("@/lib/notifications", () => ({ createUserNotification: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 
-import { saveRoster } from "./actions";
+import { savePostBattle, saveRoster } from "./actions";
 
 function submission(data: unknown, revision = "-1") {
   const form = new FormData();
@@ -15,6 +16,51 @@ function submission(data: unknown, revision = "-1") {
   form.set("slug", "evento-123"); form.set("data", JSON.stringify(data));
   return form;
 }
+
+describe("consecuencias privadas", () => {
+  const findFirst = vi.fn(), findUnique = vi.fn(), upsert = vi.fn();
+  const form = (data: unknown, action = "confirm") => {
+    const f = submission(data, "");
+    f.set("action", action);
+    f.set("battleId", "b");
+    return f;
+  };
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.access.mockResolvedValue({ event: { title: "Test" }, userId: 7 });
+    mocks.transaction.mockImplementation(fn => fn({ $queryRaw: vi.fn(), ptgBattle: { findFirst }, ptgPostBattle: { findUnique, upsert } }));
+    findFirst.mockResolvedValue({ status: "APPROVED", playerRegistrationId: "rival", outcome: "MAJOR_LOSS", data: { playerPoints: 1000 } });
+    upsert.mockResolvedValue({ updatedAt: new Date() });
+    mocks.history.mockResolvedValue({ entries: [], posts: [] });
+  });
+  it("rechaza accesos ajenos y partidas externas a la inscripción", async () => {
+    mocks.access.mockRejectedValueOnce(new Error());
+    expect(await savePostBattle(form({}))).toHaveProperty("error");
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    findFirst.mockResolvedValueOnce(null);
+    expect(await savePostBattle(form({}))).toHaveProperty("error");
+    expect(findFirst.mock.calls[0][0].where).toMatchObject({ eventId: "evento", OR: [{ playerRegistrationId: "inscripcion" }, { rivalRegistrationId: "inscripcion" }] });
+    expect(upsert).not.toHaveBeenCalled();
+  });
+  it("solo permite borrador en pendientes y bloquea partidas rechazadas", async () => {
+    findFirst.mockResolvedValue({ status: "PENDING", outcome: "DRAW" });
+    expect(await savePostBattle(form({}))).toHaveProperty("error");
+    expect(await savePostBattle(form({}, "draft"))).toHaveProperty("revision");
+    findFirst.mockResolvedValue({ status: "REJECTED" });
+    expect(await savePostBattle(form({}, "draft"))).toHaveProperty("error");
+    expect(upsert).toHaveBeenCalledOnce();
+  });
+  it("recalcula con el rival real y evita contabilizar dos veces una corrección", async () => {
+    mocks.history.mockResolvedValue({ entries: [], posts: [{ battleId: "b", totals: { earned: 100, refund: 0, spent: 0 } }] });
+    const data = { mode: "assisted", opponentPoints: 3000, totals: { earned: 800 }, expansion: "unit", cost: 170 };
+    expect(await savePostBattle(form(data))).toHaveProperty("error");
+    expect(await savePostBattle(form({ ...data, cost: 100 }))).toHaveProperty("revision");
+    expect(upsert.mock.calls[0][0].update.data).toMatchObject({ totals: { earned: 150, spent: 100 }, confirmed: true, actorId: 7 });
+    findUnique.mockResolvedValueOnce({ updatedAt: new Date() });
+    expect(await savePostBattle(form(data))).toHaveProperty("error");
+    expect(upsert).toHaveBeenCalledOnce();
+  });
+});
 
 describe("guardado del roster", () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.access.mockResolvedValue({}); mocks.create.mockResolvedValue({}); mocks.updateMany.mockResolvedValue({ count: 1 }); });
