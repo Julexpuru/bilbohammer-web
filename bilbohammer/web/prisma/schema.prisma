@@ -521,6 +521,7 @@ model NarrativeCampaign {
   showGenerals  Boolean @default(true)
   showMap       Boolean @default(false)
   introduction  String? @db.Text
+  introductionBlocks Json?
   mapImageUrl   String?
   mapData       Json?
   mapRevision   Int @default(0)
@@ -565,6 +566,7 @@ model NarrativeGeneral {
   evolution      String? @db.Text
   mapX           Float?
   mapY           Float?
+  ptgNode        String?
   campaign       NarrativeCampaign @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
   registration   EventRegistration? @relation(fields: [registrationId], references: [id], onDelete: SetNull)
   @@index([eventId])

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { userCanEditEvent } from "@/lib/roles";
 import { mapSchema, readMap } from "@/lib/events/narrative-map";
 import { canonicalFactionLabel } from "@/lib/faction-names";
+import { campaignBlocks } from "@/lib/events/campaign-blocks";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const limited = (form: FormData, key: string, max: number) => {
@@ -33,13 +34,20 @@ function refresh(form: FormData) {
 
 export async function saveCampaign(form: FormData) {
   const { eventId, canManage } = await context(form);
-  if (!canManage) throw new Error("No autorizado.");
+  if (!canManage) return "No tienes permiso para editar la campaña.";
+  const raw = value(form, "blocks");
+  if (new TextEncoder().encode(raw).length > 500000) return "El trasfondo es demasiado largo.";
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return "No se pudo leer el trasfondo."; }
+  const result = campaignBlocks.safeParse(parsed);
+  if (!result.success) return "Comprueba los bloques de texto y las imágenes.";
   const data = {
-    introduction: limited(form, "introduction", 30000) || null,
+    introductionBlocks: result.data,
     showChapters: form.has("showChapters"), showGenerals: form.has("showGenerals"), showMap: form.has("showMap"),
   };
   await prisma.narrativeCampaign.upsert({ where: { eventId }, create: { eventId, ...data }, update: data });
   refresh(form);
+  return null;
 }
 
 export async function saveChapter(form: FormData) {
@@ -81,7 +89,9 @@ export async function saveGeneral(form: FormData) {
   await prisma.narrativeCampaign.upsert({ where: { eventId }, create: { eventId }, update: {} });
   if (id) {
     if (!existing) throw new Error("General no encontrado.");
-    await prisma.narrativeGeneral.update({ where: { id }, data: { ...data, registrationId } });
+    await prisma.narrativeGeneral.update({ where: { id }, data: {
+      ...data, registrationId, ...(registrationId !== existing.registrationId ? { ptgNode: null } : {}),
+    } });
   } else await prisma.narrativeGeneral.create({ data: { eventId, registrationId, ...data } });
   refresh(form);
 }

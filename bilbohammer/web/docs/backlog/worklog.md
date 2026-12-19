@@ -4,6 +4,12 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-19
 
+- BH-024 identifica los retratos que se pueden mover desde cualquier nodo, resalta destinos durante el arrastre y desplaza la vista al alcanzar los bordes. Probados movimientos consecutivos con ratón y gestos táctiles simulados en el diagrama y desplazamiento en la lista.
+
+- BH-024 incorpora el diagrama interactivo de Blighted Wilds y el editor de Crónicas para el trasfondo de las campañas. Migración aditiva ensayada en PostgreSQL temporal. Se conserva el contenido anterior y se separan posición y desbloqueos.
+
+- BH-024 incorpora el retrato del general y el nombre del ejército al listado de rosters. Se respeta la visibilidad de Generales y se muestra una inicial si falta la imagen.
+
 - BH-024 abre los rosters guardados en modo lectura y comparte las consecuencias confirmadas de partidas aprobadas. La edición y la previsualización de imágenes sin guardar siguen reservadas al titular y a la organización. Sin migración ni cambios en R2.
 
 - BH-028 sustituye Fyreslayers por Khazalite Holds. Se renombra el PNG original sin cambiar su contenido. Se han probado las dos migraciones nuevas en orden con datos ficticios en PostgreSQL.

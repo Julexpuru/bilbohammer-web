@@ -1,15 +1,11 @@
 import { FACTIONS } from "@/lib/games";
 import { canonicalFactionLabel } from "../faction-names";
+import { plans } from "./ptg-map";
 
 // Referencias de los índices de Wahapedia, AoS 4. Las bases locales prevalecen.
 // Son sugerencias de libros y senderos, no validan la elegibilidad de una unidad.
 export const wildsUrl = "https://wahapedia.ru/aos4/the-rules/blighted-wilds/";
-export const battlePlans = [
-  "Dádivas de Thyria", "Fortaleza forestal", "Laberinto asfixiante", "Semilla maldita",
-  "Escolta a la arboleda del manantial", "Nexos de contaminación", "Cruce precario",
-  "Forrajeo de emergencia", "La llamada del sacrificio", "Alineación vital",
-  "Raíces rastreras", "Pureza o Putrescencia",
-];
+export const battlePlans = plans.map(plan => plan.name);
 
 type Reference = {
   slug: string;

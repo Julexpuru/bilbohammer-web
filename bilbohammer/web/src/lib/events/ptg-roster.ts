@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { canonicalFactionLabel } from "../faction-names";
+import { simpleRichText as rosterHtml } from "../simple-rich-text";
+export { rosterHtml };
 
 export const MAX_PTG_ROSTER_BYTES = 500000;
 const text = z.string().max(30000);
@@ -54,14 +56,6 @@ export function canAccessPtgRoster(canManage: boolean, userId: number, registrat
   return Boolean(registration && (canManage || (registration.userId === userId && registration.status !== "CANCELLED")));
 }
 export const emptyPtgRoster = (): PtgRosterData => ptgRosterSchema.parse({ version: 1, armyName: "", faction: "", alliance: "", formation: "", factionTerrain: "", spells: "", prayers: "", manifestations: "", anvil: "", ghyranPlace: "", ghyranPlacePoints: 0, ghyranRegiment: "", lore: "", initial: true, units: [] });
-
-// Las copias antiguas contienen texto libre. Solo se reconocen etiquetas de
-// formato sin atributos, también al recuperar una copia externa del editor.
-export function rosterHtml(value: string, rich: boolean) {
-  if (!rich) return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r?\n/g, "<br>");
-  return value.split(/(<\/?(?:b|i|u|strong|em|div|p|ol|ul|li|br)>)/gi)
-    .map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/>/g, "&gt;")).join("");
-}
 
 export function forRosterEditor(data: PtgRosterData): PtgRosterData {
   const roster = structuredClone(data);

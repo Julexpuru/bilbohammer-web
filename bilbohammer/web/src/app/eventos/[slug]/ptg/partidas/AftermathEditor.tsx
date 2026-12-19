@@ -4,7 +4,8 @@ import Wounds from "./Wounds";
 import { Dice } from "./Dice";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { battlePlans, ptgOptions, wildsUrl } from "@/lib/events/ptg-catalog";
+import { ptgOptions, wildsUrl } from "@/lib/events/ptg-catalog";
+import { planIndex as findPlanIndex } from "@/lib/events/ptg-map";
 import { calculateGlory, checkSequence, conditions, expansions, netGlory, unitResult, type Aftermath, type UnitRecord } from "@/lib/events/ptg-aftermath";
 import { savePostBattle } from "../actions";
 import { button, card, input, Sections } from "../RosterFields";
@@ -53,7 +54,7 @@ export default function AftermathEditor(props: Props) {
   const router = useRouter();
   const options = ptgOptions(props.faction);
   const totals = calculateGlory(data, victory);
-  const planIndex = battlePlans.indexOf(props.plan);
+  const planIndex = findPlanIndex(props.plan);
   const recommended = rewardsByPlan[planIndex];
   const heroes = data.units.filter(u => u.role !== "UNIT");
   const change = (patch: Partial<Aftermath>) => {
