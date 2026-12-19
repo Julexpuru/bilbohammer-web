@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
-import { rosterHtml, type PtgRosterData, type ScrollKey } from "@/lib/events/ptg-roster";
+import { rosterHtml, scrollKeys, type PtgRosterData, type ScrollKey } from "@/lib/events/ptg-roster";
 
 export const input = "mt-1 w-full min-w-0 rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm";
 export const button = "rounded-xl border border-white/20 px-4 py-2 text-sm hover:bg-white/10 disabled:opacity-50";
@@ -47,19 +47,30 @@ export function Notes({ label, value, disabled, onChange, suggestions }: {
   </div>;
 }
 
+export function ReadNotes({ label, value }: { label: string; value: string }) {
+  const html = rosterHtml(value, true);
+  if (!html.replace(/<[^>]*>|&nbsp;/g, "").trim()) return null;
+  return <section className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+    <h3 className="text-xs font-semibold uppercase tracking-widest text-[var(--muted)]">{label}</h3>
+    <div className="text-sm leading-6 [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:pl-5 [&_ul]:pl-5"
+      dangerouslySetInnerHTML={{ __html: html }} />
+  </section>;
+}
+
 const scrolls: Record<ScrollKey, string> = {
   anvil: "Yunque de la Apoteosis y puntos de destino",
-  ghyranPlace: "Lugar de Ghyran",
   ghyranRegiment: "Regimiento de Ghyran y reglas",
+  ghyranPlace: "Lugar de Ghyran",
 };
 
-export function BattleScrolls({ roster, change, endpoint, busy, setBusy }: {
+export function BattleScrolls({ roster, change, endpoint, busy, setBusy, editing }: {
   roster: PtgRosterData; change: (patch: Partial<PtgRosterData>) => void;
-  endpoint: string; busy: boolean; setBusy: (busy: boolean) => void;
+  endpoint: string; busy: boolean; setBusy: (busy: boolean) => void; editing: boolean;
 }) {
   const [notice, setNotice] = useState("");
+  useEffect(() => { if (!editing) setNotice(""); }, [editing]);
   const [active, select] = useState(scrolls.anvil);
-  const key = (Object.keys(scrolls) as ScrollKey[]).find(k => scrolls[k] === active)!;
+  const key = scrollKeys.find(k => scrolls[k] === active)!;
   const images = roster.images[key];
   const setImages = (ids: string[]) => change({ images: { ...roster.images, [key]: ids } });
   async function upload(files: File[]) {
@@ -83,23 +94,28 @@ export function BattleScrolls({ roster, change, endpoint, busy, setBusy }: {
     finally { setBusy(false); }
   }
   return <section className={card}>
-    <Sections labels={Object.values(scrolls)} active={active} select={label => { select(label); setNotice(""); }} />
+    <Sections labels={scrollKeys.map(k => scrolls[k])} active={active} select={label => { select(label); setNotice(""); }} />
     <h2 className="text-xl font-semibold">{active}</h2>
     {images.map((id, i) => <div key={id} className="space-y-2">
       <a target="_blank" rel="noreferrer" href={endpoint + "?id=" + id}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="mx-auto max-h-[75vh] max-w-full rounded-xl object-contain" src={endpoint + "?id=" + id} alt={active + " · " + (i + 1)} />
       </a>
-      <button type="button" className={removeButton} onClick={() => setImages(images.filter(v => v !== id))}>Quitar imagen {i + 1}</button>
+      {editing && <button type="button" className={removeButton} onClick={() => setImages(images.filter(v => v !== id))}>Quitar imagen {i + 1}</button>}
     </div>)}
-    <label className="block text-sm">Añadir imágenes privadas · JPG, PNG o WebP · 8 MB por imagen
-      <input className={input} type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e => {
-        const files = Array.from(e.target.files ?? []);
-        e.target.value = "";
-        if (files.length) void upload(files);
-      }} />
-    </label>
-    {notice && <p role="status" className="text-sm">{notice}</p>}
-    <Notes key={key} label="Aclaraciones" value={roster[key]} disabled={busy} onChange={v => change({ [key]: v })} />
+    {editing ? <>
+      <label className="block text-sm">Añadir imágenes · JPG, PNG o WebP · 8 MB por imagen
+        <input className={input} type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (files.length) void upload(files);
+        }} />
+      </label>
+      {notice && <p role="status" className="text-sm">{notice}</p>}
+      <Notes key={key} label="Aclaraciones" value={roster[key]} disabled={busy} onChange={v => change({ [key]: v })} />
+    </> : <>
+      <ReadNotes label="Aclaraciones" value={roster[key]} />
+      {!images.length && !roster[key] && <p className="text-sm text-[var(--muted)]">Aún no hay imágenes ni aclaraciones.</p>}
+    </>}
   </section>;
 }

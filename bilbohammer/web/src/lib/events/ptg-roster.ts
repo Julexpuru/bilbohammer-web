@@ -5,7 +5,7 @@ export const MAX_PTG_ROSTER_BYTES = 500000;
 const text = z.string().max(30000);
 const groupSchema = z.enum(["GENERAL", "REGIMENT_1", "REGIMENT_2", "REGIMENT_3", "REGIMENT_4", "AUXILIARY", "GHYRAN"]);
 const images = z.array(z.string().uuid()).max(12).default([]);
-export const scrollKeys = ["anvil", "ghyranPlace", "ghyranRegiment"] as const;
+export const scrollKeys = ["anvil", "ghyranRegiment", "ghyranPlace"] as const;
 export type ScrollKey = typeof scrollKeys[number];
 export const ptgUnitSchema = z.object({
   id: z.string().min(1).max(100), name: z.string().max(200), warscroll: z.string().max(200),
@@ -45,6 +45,10 @@ export function describePtgRosterIssue(issue: z.ZodIssue): string {
   if (["points", "renown", "wounds", "ghyranPlacePoints"].includes(key)) return `${location} debe ser un número entero entre 0 y 100000.`;
   if (issue.code === "custom") return issue.message;
   return `${location}: revisa el valor introducido.`;
+}
+export function isShareablePtgEvent(event: { type: string; format: string; status: string }) {
+  return event.type === "NARRATIVE" && event.format === "PATH_TO_GLORY_BLIGHTED_WILDS" &&
+    event.status !== "DRAFT" && event.status !== "CANCELLED";
 }
 export function canAccessPtgRoster(canManage: boolean, userId: number, registration: { userId: number | null; status: string } | null) {
   return Boolean(registration && (canManage || (registration.userId === userId && registration.status !== "CANCELLED")));

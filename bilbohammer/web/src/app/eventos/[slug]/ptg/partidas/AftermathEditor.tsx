@@ -191,6 +191,7 @@ export default function AftermathEditor(props: Props) {
     </div>
     <p className="text-sm">Ganados {totals.earned} · Recuperados {totals.refund} · Gastados {totals.spent} · <strong>Saldo previsto {props.balance + netGlory(totals)} PG</strong></p>
     {status === "PENDING" && <p className="text-amber-200">Guarda el borrador y vuelve a confirmarlo tras la aprobación de la partida.</p>}
+    <p className="text-sm text-[var(--muted)]">Quienes puedan ver el evento podrán consultar las consecuencias confirmadas. Los borradores solo los veis tú y la organización.</p>
     {error && <p role="alert" className="text-red-300">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <div className="flex flex-wrap gap-3">

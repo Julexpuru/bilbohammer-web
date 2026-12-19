@@ -4,6 +4,8 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-19
 
+- BH-024 abre los rosters guardados en modo lectura y comparte las consecuencias confirmadas de partidas aprobadas. La edición y la previsualización de imágenes sin guardar siguen reservadas al titular y a la organización. Sin migración ni cambios en R2.
+
 - BH-028 sustituye Fyreslayers por Khazalite Holds. Se renombra el PNG original sin cambiar su contenido. Se han probado las dos migraciones nuevas en orden con datos ficticios en PostgreSQL.
 
 - BH-024 avanza con pestañas, regimientos, imágenes privadas en BattleScrolls, referencias por facción y secuencias individuales. El saldo se calcula desde los movimientos antiguos y las secuencias confirmadas de partidas aprobadas.

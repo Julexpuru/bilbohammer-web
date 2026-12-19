@@ -12,6 +12,7 @@ import { canAcceptRegistrations, resolveSessionUserId } from "@/lib/event-regist
 import { findArticleById } from "@/lib/novedades-repository";
 import { buildEventSlug, extractEventIdFromSlug } from "@/lib/events/slug";
 import { getComputedEventStatus } from "@/lib/events/status";
+import { isShareablePtgEvent } from "@/lib/events/ptg-roster";
 import NarrativeContent from "./narrativa/NarrativeContent";
 import PtgBattlesPanel from "./ptg/partidas/PtgBattlesPanel";
 import RegisterBattleButton from "./ptg/partidas/RegisterBattleButton";
@@ -175,6 +176,7 @@ export default async function EventDetailPage({
   const visibleRankings = event.rankings.filter((item) => item.visible);
   const activeRegistrations = event.registrations.filter((item) => item.status !== "CANCELLED");
   const canAccessPtg = event.type === "NARRATIVE" && event.format === "PATH_TO_GLORY_BLIGHTED_WILDS" && (canManage || (currentUserId != null && activeRegistrations.some((registration) => registration.userId === currentUserId)));
+  const canViewPtg = canAccessPtg || isShareablePtgEvent(event);
 
   const directImages = event.galleryImages
     .map((record) => {
@@ -232,7 +234,7 @@ export default async function EventDetailPage({
     { id: "capitulos", label: "Capítulos", enabled: event.type === "NARRATIVE" && (event.narrative?.showChapters ?? true) },
     { id: "generales", label: "Generales", enabled: event.type === "NARRATIVE" && (event.narrative?.showGenerals ?? true) },
     { id: "mapa", label: "Mapa de campaña", enabled: event.type === "NARRATIVE" && (event.narrative?.showMap ?? false) },
-    { id: "partidas", label: "Partidas narrativas", enabled: canAccessPtg },
+    { id: "partidas", label: "Partidas narrativas", enabled: canViewPtg },
     {
       id: "clasificacion",
       label: "Clasificacion",
@@ -523,7 +525,7 @@ export default async function EventDetailPage({
             const href = tab.id === defaultTab ? baseHref : `${baseHref}?tab=${tab.id}`;
             return (
               <Fragment key={tab.id}>
-              {tab.id === "partidas" && canAccessPtg && <Link href={`${baseHref}/ptg`} className="rounded-full border border-white/10 px-4 py-2 text-xs uppercase tracking-[0.3em] text-[var(--muted)] hover:border-white/40 hover:text-white">Army roster</Link>}
+              {tab.id === "partidas" && canViewPtg && <Link href={`${baseHref}/ptg`} className="rounded-full border border-white/10 px-4 py-2 text-xs uppercase tracking-[0.3em] text-[var(--muted)] hover:border-white/40 hover:text-white">Army roster</Link>}
               <Link
                 href={href}
                 scroll={false}
@@ -543,7 +545,7 @@ export default async function EventDetailPage({
       )}
 
       <section className="space-y-6 rounded-3xl border border-white/10 bg-black/20 p-6 shadow-lg">
-        {activeTab === "partidas" && canAccessPtg && <PtgBattlesPanel eventSlug={canonicalSlug} />}
+        {activeTab === "partidas" && canViewPtg && <PtgBattlesPanel eventSlug={canonicalSlug} />}
         {(activeTab === "campana" || activeTab === "capitulos" || activeTab === "generales" || activeTab === "mapa") && <NarrativeContent slug={canonicalSlug} section={activeTab} />}
         {!activeTab && (
           <p className="text-sm text-[var(--muted)]">

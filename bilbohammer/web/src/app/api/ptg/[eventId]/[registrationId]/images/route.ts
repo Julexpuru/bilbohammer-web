@@ -2,23 +2,24 @@ import { randomUUID } from "crypto";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
-import { ptgAccess } from "@/app/eventos/[slug]/ptg/access";
+import { ptgAccess, ptgRosterView } from "@/app/eventos/[slug]/ptg/access";
+import { ptgRosterSchema, scrollKeys } from "@/lib/events/ptg-roster";
 import { getR2Client, getR2Bucket, getR2UploadSigner } from "@/lib/uploads/r2";
 
 type Context = { params: { eventId: string; registrationId: string } };
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
-async function storage({ params }: Context) {
+function storage({ params }: Context) {
   const { eventId, registrationId } = params;
-  try { await ptgAccess(eventId, registrationId); }
-  catch { return fail("No tienes acceso a este roster.", 403); }
   const bucket = process.env.STORAGE_PTG_PRIVATE_BUCKET?.trim();
   if (!bucket || bucket === getR2Bucket()) return fail("La organización debe configurar el almacenamiento privado de BattleScrolls.", 503);
   return { bucket, prefix: `ptg/${eventId}/${registrationId}/` };
 }
 
 export async function POST(request: Request, context: Context) {
-  const config = await storage(context);
+  try { await ptgAccess(context.params.eventId, context.params.registrationId); }
+  catch { return fail("No tienes acceso a este roster.", 403); }
+  const config = storage(context);
   if (config instanceof Response) return config;
   const parsed = z.object({
     size: z.number().int().positive().max(8 * 1024 * 1024),
@@ -35,10 +36,19 @@ export async function POST(request: Request, context: Context) {
 }
 
 export async function GET(request: Request, context: Context) {
-  const config = await storage(context);
-  if (config instanceof Response) return config;
+  let view: Awaited<ReturnType<typeof ptgRosterView>>;
+  try { view = await ptgRosterView(context.params.eventId, context.params.registrationId); }
+  catch { return fail("No tienes acceso a este roster.", 403); }
   const id = z.string().uuid().safeParse(new URL(request.url).searchParams.get("id"));
   if (!id.success) return fail("Imagen no válida.", 400);
+  if (!view.canEdit) {
+    const saved = ptgRosterSchema.safeParse(view.roster?.data);
+    if (!saved.success || !scrollKeys.some(key => saved.data.images[key].includes(id.data))) {
+      return fail("Imagen no disponible.", 404);
+    }
+  }
+  const config = storage(context);
+  if (config instanceof Response) return config;
   try {
     const file = await getR2Client().send(new GetObjectCommand({ Bucket: config.bucket, Key: config.prefix + id.data }));
     if (!file.Body || !file.ContentType || !["image/png", "image/jpeg", "image/webp"].includes(file.ContentType)) return fail("Imagen no disponible.", 404);
