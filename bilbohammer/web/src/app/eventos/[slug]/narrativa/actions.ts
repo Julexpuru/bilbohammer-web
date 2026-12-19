@@ -8,6 +8,7 @@ import { userCanEditEvent } from "@/lib/roles";
 import { mapSchema, readMap } from "@/lib/events/narrative-map";
 import { canonicalFactionLabel } from "@/lib/faction-names";
 import { campaignBlocks } from "@/lib/events/campaign-blocks";
+import { firstGeneralRegistration } from "@/lib/events/narrative-general";
 
 const value = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const limited = (form: FormData, key: string, max: number) => {
@@ -75,19 +76,36 @@ export async function deleteChapter(form: FormData) {
 export async function saveGeneral(form: FormData) {
   const { eventId, session, canManage } = await context(form);
   const id = value(form, "id");
-  const existing = id ? await prisma.narrativeGeneral.findFirst({ where: { id, eventId }, include: { registration: true } }) : null;
-  const userId = resolveSessionUserId(session);
-  if (!canManage && (!existing || !userId || existing.registration?.userId !== userId || existing.registration.status === "CANCELLED")) throw new Error("No autorizado.");
   const name = limited(form, "name", 200);
   if (!name) throw new Error("El nombre del general es obligatorio.");
   const data = { name, faction: canonicalFactionLabel(limited(form, "faction", 200)) || null, imageUrl: imageUrl(form, "imageUrl"), background: limited(form, "background", 30000) || null, evolution: limited(form, "evolution", 30000) || null };
-  let registrationId = existing?.registrationId ?? null;
-  if (canManage) {
-    registrationId = value(form, "registrationId") || null;
-    if (registrationId && !(await prisma.eventRegistration.findFirst({ where: { id: registrationId, eventId, status: { not: "CANCELLED" } }, select: { id: true } }))) throw new Error("Inscripción no válida.");
+  if (!canManage) {
+    const userId = resolveSessionUserId(session);
+    if (userId == null) throw new Error("No autorizado.");
+    if (id) {
+      const result = await prisma.narrativeGeneral.updateMany({
+        where: { id, eventId, registration: { eventId, userId, status: { not: "CANCELLED" } } },
+        data,
+      });
+      if (!result.count) throw new Error("No autorizado.");
+    } else {
+      await prisma.$transaction(async tx => {
+        // Serializar altas de la misma inscripción, también al guardar desde dos pestañas.
+        await tx.$queryRaw`SELECT id FROM "EventRegistration" WHERE "eventId" = ${eventId} AND "userId" = ${userId} FOR UPDATE`;
+        const registration = await firstGeneralRegistration(tx, eventId, userId);
+        if (!registration) return;
+        await tx.narrativeCampaign.upsert({ where: { eventId }, create: { eventId }, update: {} });
+        await tx.narrativeGeneral.create({ data: { ...data, eventId, registrationId: registration.id } });
+      });
+    }
+    refresh(form);
+    return;
   }
+  const registrationId = value(form, "registrationId") || null;
+  if (registrationId && !(await prisma.eventRegistration.findFirst({ where: { id: registrationId, eventId, status: { not: "CANCELLED" } }, select: { id: true } }))) throw new Error("Inscripción no válida.");
   await prisma.narrativeCampaign.upsert({ where: { eventId }, create: { eventId }, update: {} });
   if (id) {
+    const existing = await prisma.narrativeGeneral.findFirst({ where: { id, eventId }, select: { registrationId: true } });
     if (!existing) throw new Error("General no encontrado.");
     await prisma.narrativeGeneral.update({ where: { id }, data: {
       ...data, registrationId, ...(registrationId !== existing.registrationId ? { ptgNode: null } : {}),

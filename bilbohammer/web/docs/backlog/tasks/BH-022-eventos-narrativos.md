@@ -6,13 +6,13 @@ Prioridad: P2
 Área: eventos
 Owner: shared
 Origen: propuesta de socio y encaje acordado con el usuario
-Última actualización: 2026-12-08
+Última actualización: 2026-12-19
 
 ## Contexto y decisiones
 
 - Añadir Narrativo al selector y filtros de tipos de evento. Campaña, capítulos, generales y mapa se integran como pestañas específicas de la ficha; se mantiene la galería del evento.
 - Módulos de capítulos, generales y mapa activables por la organización. El trasfondo es texto independiente.
-- Los capítulos tienen orden y estado de publicación. La organización gestiona la campaña y crea las fichas; cada jugador con inscripción activa vinculada puede editar sus generales y publicar cambios directamente. Una inscripción cancelada pierde ese permiso. Una ficha puede no estar vinculada a un usuario.
+- Los capítulos tienen orden y estado de publicación. La organización gestiona la campaña y puede crear y vincular fichas. Cada participante con inscripción activa y sin general vinculado puede crear el suyo con retrato incluido. Después puede editar sus fichas. Una inscripción cancelada pierde ese permiso.
 - El mapa admite imagen y marcadores de generales con posición manual en coordenadas relativas. La organización crea regiones poligonales, nodos y conexiones explícitas dirigidas o bidireccionales, con tipo, icono y descripción; no se aplican reglas automáticas del juego.
 - Fondo configurable desde el mapa (opacidad, brillo y contraste); al sustituirlo se conservan coordenadas y se advierte del posible desajuste. Los cambios requieren guardado explícito y cuentan con control de versión para evitar sobrescrituras.
 - Instantáneas completas y de solo lectura con fondo, estilo, elementos, conexiones y marcadores. Pueden vincularse a un capítulo publicado; por ahora no hay restauración. El historial conserva la dirección de la imagen, por lo que su disponibilidad depende del almacenamiento correspondiente.
@@ -33,6 +33,8 @@ Origen: propuesta de socio y encaje acordado con el usuario
 - Definir si se necesitan varias galerías, mapas, reglas de juego, participantes sin cuenta o formularios específicos para distintas campañas.
 
 ## Historial
+
+- El 19 de diciembre de 2026 se habilita el alta del primer general por el participante. La web lo vincula a su inscripción y comprueba que no exista otro al guardar, incluso en envíos simultáneos.
 
 - 2026-11-18: propuesta recogida en inbox y estudiado el encaje técnico.
 - 2026-12-08: el usuario confirma el nuevo tipo y autoriza una primera versión; se inicia implementación y se mantienen las funciones complejas para revisión posterior.

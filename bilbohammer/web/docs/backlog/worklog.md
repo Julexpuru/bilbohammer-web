@@ -4,6 +4,8 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-19
 
+- BH-022 permite a los inscritos sin general crear su primera ficha y subir el retrato. La organización mantiene sus permisos de gestión. Sin migración.
+
 - BH-024 identifica los retratos que se pueden mover desde cualquier nodo, resalta destinos durante el arrastre y desplaza la vista al alcanzar los bordes. Probados movimientos consecutivos con ratón y gestos táctiles simulados en el diagrama y desplazamiento en la lista.
 
 - BH-024 incorpora el diagrama interactivo de Blighted Wilds y el editor de Crónicas para el trasfondo de las campañas. Migración aditiva ensayada en PostgreSQL temporal. Se conserva el contenido anterior y se separan posición y desbloqueos.

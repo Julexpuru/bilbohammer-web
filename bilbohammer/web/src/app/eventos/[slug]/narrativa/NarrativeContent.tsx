@@ -32,6 +32,8 @@ export default async function NarrativeContent({ slug: inputSlug, section }: { s
   const hidden = <><input type="hidden" name="eventId" value={event.id} /><input type="hidden" name="slug" value={slug} /></>;
   const registrations = event.registrations;
   const generals = campaign?.generals ?? [];
+  const ownRegistration = userId == null ? null : registrations.find(r => r.userId === userId);
+  const canAddGeneral = canManage || (ownRegistration && !generals.some(g => g.registrationId === ownRegistration.id));
   const introduction = section === "campana" ? readCampaignBlocks(campaign?.introductionBlocks, campaign?.introduction) : [];
   const isPtgMap = section === "mapa" && campaign?.showMap && event.format === "PATH_TO_GLORY_BLIGHTED_WILDS";
   const battles = isPtgMap ? await prisma.ptgBattle.findMany({
@@ -43,7 +45,7 @@ export default async function NarrativeContent({ slug: inputSlug, section }: { s
     <label className="block text-sm">Nombre<input className={field} name="name" required maxLength={200} defaultValue={general?.name} /></label>
     <label className="block text-sm">Ejército o facción<input className={field} name="faction" maxLength={200} defaultValue={general?.faction ?? ""} /></label>
     {canManage && <label className="block text-sm">Participante vinculado<select className={field} name="registrationId" defaultValue={general?.registration?.status === "CANCELLED" ? "" : general?.registrationId ?? ""}><option value="">Sin vincular</option>{registrations.map((r) => <option key={r.id} value={r.id}>{r.playerName}</option>)}</select>{general?.registration?.status === "CANCELLED" && <span className="block text-amber-300">La inscripción vinculada está cancelada; selecciona una inscripción activa o deja la ficha sin vincular.</span>}</label>}
-    <ImageField name="imageUrl" initial={general?.imageUrl} eventId={event.id} canUpload={canManage || Boolean(general)} generalId={general?.id} />
+    <ImageField name="imageUrl" initial={general?.imageUrl} eventId={event.id} generalId={general?.id} />
     <label className="block text-sm">Trasfondo<textarea className={field} name="background" rows={5} defaultValue={general?.background ?? ""} /></label>
     <label className="block text-sm">Evolución<textarea className={field} name="evolution" rows={5} defaultValue={general?.evolution ?? ""} /></label>
     <button className={button}>Guardar general</button>
@@ -70,13 +72,17 @@ export default async function NarrativeContent({ slug: inputSlug, section }: { s
       {canManage && <details className={card}><summary className="cursor-pointer">Añadir capítulo</summary>{chapterForm()}</details>}
     </section>}
     {section === "generales" && (campaign?.showGenerals ?? true) && <section className="space-y-4"><h2 className="text-xl font-semibold">Generales</h2>
+      {canAddGeneral && <details className={card}>
+        <summary className="cursor-pointer font-semibold">Añadir general</summary>
+        {!canManage && <p className="text-sm text-[var(--muted)]">El general quedará vinculado a tu inscripción. Podrás editar su ficha cuando quieras.</p>}
+        {generalForm()}
+      </details>}
       <div className="grid items-start gap-4 sm:grid-cols-2">{generals.map((general) => { const owns = userId != null && general.registration?.userId === userId && general.registration.status !== "CANCELLED"; return <details key={general.id} className={card}>
         <summary className="cursor-pointer list-none"><span className="flex items-center gap-4">{general.imageUrl && <img src={general.imageUrl} alt={`Retrato de ${general.name}`} className="h-20 w-20 rounded-full object-cover" />}<span><span className="block text-lg font-semibold">{general.name}</span>{general.faction && <span className="block text-sm">{general.faction}</span>}<span className="text-sm text-[var(--muted)]">Ver detalle</span></span></span></summary>
         {general.background && <><h4 className="font-semibold">Trasfondo</h4><p className="whitespace-pre-wrap">{general.background}</p></>}{general.evolution && <><h4 className="font-semibold">Evolución</h4><p className="whitespace-pre-wrap">{general.evolution}</p></>}
         {(canManage || owns) && <details><summary className="cursor-pointer">Editar general</summary>{generalForm(general)}</details>}
         {canManage && <form action={deleteGeneral}>{hidden}<input type="hidden" name="id" value={general.id} /><button className={button}>Eliminar general</button></form>}
       </details>; })}</div>
-      {canManage && <details className={card}><summary className="cursor-pointer">Añadir general</summary>{generalForm()}</details>}
     </section>}
     {section === "mapa" && campaign?.showMap && <section className={card}><h2 className="text-xl font-semibold">Mapa de campaña</h2>
       {isPtgMap && <PtgMap eventId={event.id} canManage={canManage}
