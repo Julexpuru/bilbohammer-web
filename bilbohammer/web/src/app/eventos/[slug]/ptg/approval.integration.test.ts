@@ -7,6 +7,8 @@ import { POST } from "@/app/api/gallery/route";
 import { POST as upload } from "@/app/api/gallery/upload/route";
 import { reviewBattle, savePostBattle, saveRoster } from "./actions";
 import { rosterHistory } from "./history";
+import { changeBattle } from "./report-actions";
+import { reportVersion } from "./report";
 
 const auth = vi.hoisted(() => vi.fn());
 vi.mock("@/auth", () => ({ auth }));
@@ -96,10 +98,39 @@ it.skipIf(!enabled)("organizador socio, álbum y aplicación atómica de consecu
     eventId, playerRegistrationId: a.id, rivalRegistrationId: b.id, battlePlan: "Descanso",
     playedAt: new Date(match.playedAt.getTime() + 86400000), submittedById: users[0].id, outcome: "DRAW", data: {},
   } });
-  const consequences = { manual: 10, units: [{ ...unit, condition: "resting", rest: 2 }] };
+  const consequences = { mode: "assisted", opponentPoints: 900, units: [{ ...unit, condition: "resting", rest: 2 }] };
   await savePostBattle(form({ registrationId: a.id, battleId: later.id, action: "confirm", data: JSON.stringify(consequences) }));
   await savePostBattle(form({ registrationId: b.id, battleId: later.id, action: "draft", data: JSON.stringify(consequences) }));
   expect(await reviewBattle(form({ battleId: later.id, decision: "APPROVED" }))).toBeUndefined();
   expect((await read()).army.units[0]).toMatchObject({ renown: 5, wounds: 6 });
   expect((await rosterHistory(eventId, b.id)).posts[1].totals).toBeNull();
+  const version = async (id: string) => reportVersion(await prisma.ptgBattle.findUniqueOrThrow({
+    where: { id }, include: { postBattle: true },
+  }));
+  const fields = { battleId: later.id, version: await version(later.id), action: "edit", playerId: a.id, rivalId: b.id,
+    playedAt: later.playedAt.toISOString().slice(0, 10), battlePlan: "Fortaleza forestal", outcome: "MAJOR_WIN",
+    playerPoints: "1200", rivalPoints: "1000", notes: "Corrección" };
+  auth.mockResolvedValue(outsider);
+  expect((await changeBattle(form(fields))).error).toBeTruthy();
+  expect((await changeBattle(form({ ...fields, action: "delete" }))).error).toBeTruthy();
+  auth.mockResolvedValue(other);
+  expect((await changeBattle(form({ ...fields, playerId: b.id, rivalId: a.id }))).error).toContain("reasignar");
+  expect((await changeBattle(form(fields))).error).toBe("");
+  expect((await changeBattle(form({ ...fields, action: "delete" }))).error).toContain("cambiado");
+  expect((await rosterHistory(eventId, a.id)).posts[1].data.opponentPoints).toBe(1000);
+  expect((await rosterHistory(eventId, a.id)).posts[1].totals?.earned).toBe(150);
+  expect((await rosterHistory(eventId, b.id)).posts[1].totals).toBeNull();
+  expect((await read()).army.units[0]).toMatchObject({ wounds: 6, renown: 5 });
+  const seq = await prisma.ptgPostBattle.findUniqueOrThrow({ where: { battleId_registrationId: { battleId: later.id, registrationId: a.id } } });
+  expect(await savePostBattle(form({ registrationId: a.id, battleId: later.id, revision: seq.updatedAt.toISOString(), action: "confirm",
+    data: JSON.stringify({ ...consequences, expansion: "unit", cost: 180 }) }))).toMatchObject({ applied: true });
+  expect((await changeBattle(form({ ...fields, outcome: "MAJOR_LOSS", rivalPoints: "800", version: await version(later.id) }))).error).toContain("negativo");
+  expect((await rosterHistory(eventId, a.id)).posts[1].totals?.earned).toBe(150);
+  expect((await changeBattle(form({ battleId, action: "delete", version: await version(battleId) }))).error).toContain("negativo");
+  expect((await changeBattle(form({ ...fields, action: "delete", version: await version(later.id) }))).error).toBe("");
+  expect(await prisma.ptgPostBattle.count({ where: { battleId: later.id } })).toBe(0);
+  expect((await read()).army.units[0]).toMatchObject({ wounds: 8, renown: 5 });
+  auth.mockResolvedValue(admin);
+  expect((await changeBattle(form({ battleId, action: "delete", version: await version(battleId) }))).error).toBe("");
+  expect((await read()).army.units[0]).toMatchObject({ wounds: 8, renown: 0 });
 }, 20000);

@@ -8,6 +8,7 @@ import { aftermathSchema, calculateGlory, checkSequence, perspective, recordedGl
 import { battleTime, confirmedPosts, manualUnit, progressUnit } from "@/lib/events/ptg-progress";
 import { applySequence, rosterHistory } from "./history";
 import { ptgAccess } from "./access";
+import { parseReport, reportVersion } from "./report";
 import { createUserNotification } from "@/lib/notifications";
 import { UserNotificationType } from "@prisma/client";
 import { buildEventSlug } from "@/lib/events/slug";
@@ -61,14 +62,7 @@ export async function saveRoster(form: FormData) {
 export async function submitBattle(form: FormData) {
   const eventId = str(form, "eventId");
   const { userId, canManage, event } = await ptgAccess(eventId);
-  const playerId = str(form, "playerId"), rivalId = str(form, "rivalId"), battlePlan = str(form, "battlePlan");
-  const outcome = str(form, "outcome"), day = str(form, "playedAt"), notes = str(form, "notes");
-  const pointInputs = [str(form, "playerPoints"), str(form, "rivalPoints")];
-  if (!playerId || !rivalId || playerId === rivalId || !battlePlan || battlePlan.length > 200 || notes.length > 3000 || !["MAJOR_WIN", "MINOR_WIN", "DRAW", "MINOR_LOSS", "MAJOR_LOSS"].includes(outcome) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Completa correctamente los datos de la partida.");
-  const playedAt = new Date(`${day}T12:00:00.000Z`);
-  if (Number.isNaN(playedAt.getTime()) || playedAt.toISOString().slice(0, 10) !== day) throw new Error("Fecha no válida.");
-  const points = pointInputs.map((p) => p === "" ? null : Number(p));
-  if (points.some((p) => p != null && (!Number.isInteger(p) || p < 0 || p > 100000))) throw new Error("Los puntos deben ser enteros no negativos.");
+  const { playerId, rivalId, battlePlan, playedAt, outcome, notes, points } = parseReport(form);
   const registrations = await prisma.eventRegistration.findMany({ where: { eventId, id: { in: [playerId, rivalId] }, status: { not: "CANCELLED" } }, select: { id: true, userId: true } });
   const player = registrations.find((r) => r.id === playerId), rival = registrations.find((r) => r.id === rivalId);
   if (!player || !rival || (!canManage && player.userId !== userId)) throw new Error("Participantes no válidos.");
@@ -95,14 +89,17 @@ export async function reviewBattle(form: FormData) {
       for (const registrationId of ids) {
         await tx.$queryRaw`SELECT id FROM "EventRegistration" WHERE id = ${registrationId} AND "eventId" = ${eventId} FOR UPDATE`;
       }
+      const current = await tx.ptgBattle.findFirst({ where: { id, eventId, status: "PENDING" }, include: { postBattle: true } });
+      if (!current || current.playerRegistrationId !== match.playerRegistrationId || current.rivalRegistrationId !== match.rivalRegistrationId ||
+          (form.has("version") && form.get("version") !== reportVersion(current)))
+        throw new ReviewError("El reporte ha cambiado. Recarga antes de revisar la partida.");
       if (decision === "APPROVED") {
-        const sequences = await tx.ptgPostBattle.findMany({ where: { battleId: id, registrationId: { in: ids } } });
-        for (const row of sequences) {
+        for (const row of current.postBattle.filter(p => ids.includes(p.registrationId))) {
           const totals = recordedGlory(row.data, true);
           if (!totals) continue;
           const data = aftermathSchema.parse(row.data);
           const error = await applySequence(tx, eventId, row.registrationId, {
-            ...battleTime(match), plan: match.battlePlan, data, totals,
+            ...battleTime(current), plan: current.battlePlan, data, totals,
           });
           if (error) throw new ReviewError((row.registrationId === match.playerRegistrationId ? "Primer jugador. " : "Segundo jugador. ") + error);
         }

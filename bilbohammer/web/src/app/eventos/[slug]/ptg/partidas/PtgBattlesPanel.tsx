@@ -7,6 +7,8 @@ import { aftermathSchema, netGlory, recordedGlory } from "@/lib/events/ptg-after
 import { SequenceDetails } from "../GloryHistory";
 import ReviewForm from "./ReviewForm";
 import BattleDetails from "./BattleDetails";
+import ReportControls from "./ReportControls";
+import { reportVersion } from "../report";
 
 const button = "inline-block rounded-xl border px-3 py-2 text-sm";
 const nick = (p: { playerName: string; user: { nick: string | null } | null }) => p.user?.nick?.trim() || p.playerName;
@@ -28,7 +30,7 @@ export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string
     include: {
       player, rival: player,
       postBattle: {
-        select: { registrationId: true, data: true },
+        select: { registrationId: true, data: true, updatedAt: true },
         where: canManage ? {} : { OR: [
           ...(own ? [{ registrationId: own.id }] : []),
           ...(shared ? [{ battle: { status: "APPROVED" as const }, data: { path: ["confirmed"], equals: true } }] : []),
@@ -38,12 +40,16 @@ export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string
     orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
   });
   const pending = battles.filter(b => b.status === "PENDING");
+  const registrations = canManage && battles.length ? await prisma.eventRegistration.findMany({
+    where: { eventId, status: { not: "CANCELLED" } },
+    select: { id: true, ...player.select }, orderBy: { playerName: "asc" },
+  }) : [];
   const info = (b: typeof battles[number]) => {
     const data = b.data as { playerPoints?: number; rivalPoints?: number; rewards?: string; notes?: string };
     const winner = b.outcome === "DRAW" ? "Empate" : nick(b.outcome.endsWith("_WIN") ? b.player : b.rival)
       + (b.outcome.startsWith("MAJOR") ? " · Mayor" : " · Menor");
     const description = [data.notes, data.rewards && "Recompensas · " + data.rewards].filter(s => s?.trim()).join("\n\n");
-    return { winner, description, date: b.playedAt.toISOString().slice(0, 10), points: (data.playerPoints ?? "—") + " / " + (data.rivalPoints ?? "—") };
+    return { data, winner, description, date: b.playedAt.toISOString().slice(0, 10), points: (data.playerPoints ?? "—") + " / " + (data.rivalPoints ?? "—") };
   };
   return <section id="historial-partidas" className="min-w-0 scroll-mt-24 space-y-3">
     <h2 className="text-xl font-semibold">Historial de partidas</h2>
@@ -54,10 +60,30 @@ export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string
           {["Fecha", "Mapa", "Jugador 1", "Jugador 2", "Puntos de ejército", "Ganador", "Descripción", "Estado"].map(h => <th scope="col" key={h}>{h}</th>)}
         </tr></thead>
         <tbody>{battles.map(b => {
-          const { winner, date, points, description } = info(b);
+          const { data, winner, date, points, description } = info(b);
+          const version = canManage ? reportVersion(b) : "";
           const approved = b.status === "APPROVED", rejected = b.status === "REJECTED";
           return <tr key={b.id} className="border-t border-white/10 hover:bg-white/5">
-            <td className="whitespace-nowrap">{date}</td><td>{b.battlePlan}</td>
+            <td className="whitespace-nowrap">
+              <time dateTime={date}>{date}</time>
+              <BattleDetails label="Ver partida" title={nick(b.player) + " · " + nick(b.rival)}
+                className="mt-1 block text-sky-300 underline underline-offset-4 hover:text-sky-100">
+                <div className="space-y-2 whitespace-normal [overflow-wrap:anywhere]">
+                  <p>{date} · {b.battlePlan} · {approved ? "Aprobada" : rejected ? "Rechazada" : "Pendiente"}</p>
+                  <p>Jugador 1 · <strong>{nick(b.player)}</strong> · {data.playerPoints ?? "—"} pts</p>
+                  <p>Jugador 2 · <strong>{nick(b.rival)}</strong> · {data.rivalPoints ?? "—"} pts</p>
+                  <p>Resultado · <strong>{winner}</strong></p>
+                  <p className="whitespace-pre-wrap">{description || "Sin descripción"}</p>
+                  {rejected && b.rejectionReason && <p>Motivo del rechazo · {b.rejectionReason}</p>}
+                  {canManage && <ReportControls key={version} version={version} eventId={eventId}
+                    battleId={b.id} locked={!!b.postBattle.length} playedAt={date} battlePlan={b.battlePlan} outcome={b.outcome}
+                    playerId={b.playerRegistrationId} rivalId={b.rivalRegistrationId}
+                    players={[{ id: b.playerRegistrationId, name: nick(b.player) }, { id: b.rivalRegistrationId, name: nick(b.rival) },
+                      ...registrations.filter(r => r.id !== b.playerRegistrationId && r.id !== b.rivalRegistrationId).map(r => ({ id: r.id, name: nick(r) }))]}
+                    notes={data.notes} playerPoints={data.playerPoints} rivalPoints={data.rivalPoints} />}
+                </div>
+              </BattleDetails>
+            </td><td>{b.battlePlan}</td>
             {[[b.playerRegistrationId, nick(b.player)], [b.rivalRegistrationId, nick(b.rival)]].map(([id, name]) => {
               const post = b.postBattle.find(p => p.registrationId === id);
               const ready = recordedGlory(post?.data, true);
@@ -89,7 +115,7 @@ export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string
           <h3 className="font-semibold">{nick(b.player)} · {nick(b.rival)} · {date}</h3>
           <p>{b.battlePlan} · {points} puntos · Resultado · {winner}</p>
           {description && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{description}</p>}
-          <ReviewForm eventId={eventId} battleId={b.id} slug={slug} />
+          <ReviewForm eventId={eventId} battleId={b.id} slug={slug} version={reportVersion(b)} />
         </article>;
       })}
     </section>}
