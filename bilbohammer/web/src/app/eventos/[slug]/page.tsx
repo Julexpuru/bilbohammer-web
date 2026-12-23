@@ -416,8 +416,8 @@ export default async function EventDetailPage({
     <div className="container mx-auto max-w-5xl space-y-8 px-4 py-8">
       <header className="space-y-6">
         <div className="rounded-3xl border border-white/10 bg-black/30 p-6 shadow-lg">
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
               <div className="flex flex-wrap items-center gap-3">
                 <EventStatusBadge status={computedStatus} />
                 {event.isMembersOnly && (
@@ -717,6 +717,10 @@ export default async function EventDetailPage({
 
         {activeTab === "galeria" && (
           <div className="space-y-3">
+            {canManage && !event.album && <Link href={`${baseHref}/editar#crear-album`}
+              className="inline-flex rounded-full border border-sky-300/40 bg-sky-500/10 px-4 py-2 text-sm hover:bg-sky-500/20">
+              Crear álbum del evento
+            </Link>}
             {event.album && (
               <Link
                 href={`/galeria/${event.album.slug}`}

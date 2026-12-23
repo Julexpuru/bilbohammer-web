@@ -58,14 +58,12 @@ export async function DELETE(_: Request, { params }: { params: { slug: string } 
       select: {
         id: true,
         slug: true,
-        collaborators: { select: { userId: true } },
       },
     });
     if (!album) {
       return NextResponse.json({ error: "Álbum no encontrado" }, { status: 404 });
     }
-    const collaboratorIds = album.collaborators.map((collaborator) => String(collaborator.userId));
-    const permission = userCanEditAlbum(session, collaboratorIds);
+    const permission = await userCanEditAlbum(session, album.id);
     if (permission === "none") {
       return NextResponse.json({ error: "No autorizado" }, { status: 403 });
     }

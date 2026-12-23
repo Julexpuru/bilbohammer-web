@@ -328,18 +328,14 @@ async function updateAlbum(
       });
     }
 
-    await tx.galleryAlbumCollaborator.deleteMany({ where: { albumId } });
+    await tx.galleryAlbumCollaborator.deleteMany({
+      where: { albumId, OR: [{ role: null }, { role: { not: "OWNER" } }] },
+    });
     if (collaboratorIds.length > 0) {
-      await Promise.allSettled(
-        collaboratorIds.map((userId) =>
-          tx.galleryAlbumCollaborator.create({
-            data: {
-              albumId,
-              userId,
-            },
-          })
-        )
-      );
+      await tx.galleryAlbumCollaborator.createMany({
+        data: collaboratorIds.map(userId => ({ albumId, userId })),
+        skipDuplicates: true,
+      });
     }
 
     const createdPhotos: { recordId: string; clientId: string; storagePath: string; altText: string | null }[] = [];
@@ -487,14 +483,12 @@ export async function POST(request: Request) {
         where: { id: body.albumId },
         select: {
           id: true,
-          collaborators: { select: { userId: true } },
         },
       });
       if (!albumForPermissions) {
         return NextResponse.json({ error: "Álbum no encontrado" }, { status: 404 });
       }
-      const collaboratorIds = albumForPermissions.collaborators.map((collaborator) => String(collaborator.userId));
-      const accessLevel = userCanEditAlbum(session, collaboratorIds);
+      const accessLevel = await userCanEditAlbum(session, albumForPermissions.id);
       if (accessLevel === "none") {
         return NextResponse.json({ error: "No autorizado" }, { status: 403 });
       }

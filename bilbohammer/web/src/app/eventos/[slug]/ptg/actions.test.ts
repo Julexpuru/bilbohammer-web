@@ -3,7 +3,8 @@ import { emptyPtgRoster } from "@/lib/events/ptg-roster";
 
 const mocks = vi.hoisted(() => ({ access: vi.fn(), create: vi.fn(), updateMany: vi.fn(), revalidate: vi.fn(), transaction: vi.fn(), history: vi.fn() }));
 vi.mock("./access", () => ({ ptgAccess: mocks.access }));
-vi.mock("./history", () => ({ rosterHistory: mocks.history }));
+vi.mock("./history", async (original) => ({ ...await original<typeof import("./history")>(), rosterHistory: mocks.history }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.transaction, ptgRoster: { create: mocks.create, updateMany: mocks.updateMany } } }));
 vi.mock("@/lib/notifications", () => ({ createUserNotification: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
@@ -28,8 +29,9 @@ describe("consecuencias privadas", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.access.mockResolvedValue({ event: { title: "Test" }, userId: 7 });
-    mocks.transaction.mockImplementation(fn => fn({ $queryRaw: vi.fn(), ptgBattle: { findFirst }, ptgPostBattle: { findUnique, upsert } }));
-    findFirst.mockResolvedValue({ status: "APPROVED", playerRegistrationId: "rival", outcome: "MAJOR_LOSS", data: { playerPoints: 1000 } });
+    mocks.transaction.mockImplementation(fn => fn({ $queryRaw: vi.fn(), ptgBattle: { findFirst }, ptgGloryEntry: { findMany: async () => [] },
+      ptgPostBattle: { findUnique, upsert, findMany: async () => (await mocks.history()).posts } }));
+    findFirst.mockResolvedValue({ id: "b", playedAt: new Date(), createdAt: new Date(), status: "APPROVED", playerRegistrationId: "rival", outcome: "MAJOR_LOSS", data: { playerPoints: 1000 } });
     upsert.mockResolvedValue({ updatedAt: new Date() });
     mocks.history.mockResolvedValue({ entries: [], posts: [] });
   });
@@ -42,16 +44,17 @@ describe("consecuencias privadas", () => {
     expect(findFirst.mock.calls[0][0].where).toMatchObject({ eventId: "evento", OR: [{ playerRegistrationId: "inscripcion" }, { rivalRegistrationId: "inscripcion" }] });
     expect(upsert).not.toHaveBeenCalled();
   });
-  it("solo permite borrador en pendientes y bloquea partidas rechazadas", async () => {
+  it("permite dejar lista o en borrador una pendiente y bloquea las rechazadas", async () => {
     findFirst.mockResolvedValue({ status: "PENDING", outcome: "DRAW" });
-    expect(await savePostBattle(form({}))).toHaveProperty("error");
+    expect(await savePostBattle(form({}))).toMatchObject({ applied: false });
+    expect(upsert.mock.calls[0][0].update.data.confirmed).toBe(true);
     expect(await savePostBattle(form({}, "draft"))).toHaveProperty("revision");
     findFirst.mockResolvedValue({ status: "REJECTED" });
     expect(await savePostBattle(form({}, "draft"))).toHaveProperty("error");
-    expect(upsert).toHaveBeenCalledOnce();
+    expect(upsert).toHaveBeenCalledTimes(2);
   });
   it("recalcula con el rival real y evita contabilizar dos veces una corrección", async () => {
-    mocks.history.mockResolvedValue({ entries: [], posts: [{ battleId: "b", totals: { earned: 100, refund: 0, spent: 0 } }] });
+    mocks.history.mockResolvedValue({ entries: [], posts: [{ battle: { id: "b", playedAt: new Date(), createdAt: new Date() }, data: { confirmed: true, totals: { earned: 100, refund: 0, spent: 0 } } }] });
     const data = { mode: "assisted", opponentPoints: 3000, totals: { earned: 800 }, expansion: "unit", cost: 170 };
     expect(await savePostBattle(form(data))).toHaveProperty("error");
     expect(await savePostBattle(form({ ...data, cost: 100 }))).toHaveProperty("revision");

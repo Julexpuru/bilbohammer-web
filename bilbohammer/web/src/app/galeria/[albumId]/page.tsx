@@ -30,8 +30,7 @@ export default async function AlbumPage({ params }: { params: { albumId: string 
     notFound();
   }
 
-  const collaboratorIds = album.collaborators?.map((collaborator) => collaborator.id) ?? [];
-  const editAccess = userCanEditAlbum(session, collaboratorIds);
+  const editAccess = await userCanEditAlbum(session, album.id);
 
   return <AlbumDetailView album={album} editAccess={editAccess} />;
 }

@@ -15,6 +15,10 @@ export const ptgUnitSchema = z.object({
   role: z.enum(["GENERAL", "HERO", "UNIT"]), size: z.string().max(100), points: z.number().int().min(0).max(100000),
   path: z.string().max(200), renown: z.number().int().min(0).max(100000), wounds: z.number().int().min(0).max(100000),
   scars: text, abilities: text, improvements: text, lore: text,
+  progression: z.object({
+    renown: z.object({ base: z.number().int().nonnegative(), after: z.string().max(200) }),
+    wounds: z.object({ base: z.number().int().nonnegative(), after: z.string().max(200) }),
+  }).optional(),
 });
 export const ptgRosterSchema = z.object({
   version: z.literal(1), armyName: z.string().max(200), faction: z.string().max(200).transform(canonicalFactionLabel), alliance: z.string().max(200),

@@ -788,6 +788,14 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
   const [activeTab, setActiveTab] = useState<'description' | 'resources' | 'stories' | 'gallery' | 'location'>('description');
 
   useEffect(() => {
+    if (window.location.hash !== "#crear-album") return;
+    setActiveTab("gallery");
+    setAlbumCreatorOpen(!initialData?.albumId);
+    const frame = requestAnimationFrame(() => document.getElementById("crear-album")?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, [initialData?.albumId]);
+
+  useEffect(() => {
     if (initialData) {
       const nextState = buildInitialState(initialData);
       setState(nextState);
@@ -955,7 +963,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
       try {
         setAlbumBusy(true);
         setAlbumError(null);
-        const response = await fetch(`/api/gallery/search?q=${encodeURIComponent(trimmed)}`, {
+        const response = await fetch(`/api/gallery/search?q=${encodeURIComponent(trimmed)}&eventId=${encodeURIComponent(currentEventId ?? "")}`, {
           signal: controller.signal,
         });
         const data = (await response.json().catch(() => null)) as
@@ -980,7 +988,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [albumQuery]);
+  }, [albumQuery, currentEventId]);
 
   useEffect(() => {
     if (!state.albumId) {
@@ -1000,7 +1008,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
     setAlbumError(null);
     (async () => {
       try {
-        const response = await fetch(`/api/gallery/search?id=${encodeURIComponent(state.albumId)}`, {
+        const response = await fetch(`/api/gallery/search?id=${encodeURIComponent(state.albumId)}&eventId=${encodeURIComponent(currentEventId ?? "")}`, {
           signal: controller.signal,
         });
         const data = (await response.json().catch(() => null)) as
@@ -1033,7 +1041,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
       cancelled = true;
       controller.abort();
     };
-  }, [state.albumId, selectedAlbum]);
+  }, [state.albumId, selectedAlbum, currentEventId]);
 
   const hasValidOrganizer = useMemo(
     () =>
@@ -1195,6 +1203,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          eventId: currentEventId,
           title,
           description: albumDraft.description.trim() || null,
           location: albumDraft.location.trim() || null,
@@ -1216,7 +1225,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
       setAlbumResults([]);
       updateField('albumId', data.album.id);
       setAlbumCreatorOpen(false);
-      setAlbumCreateSuccess('Álbum creado y vinculado correctamente.');
+      setAlbumCreateSuccess(currentEventId ? 'Álbum creado y vinculado correctamente.' : 'Álbum creado. Guarda el evento para vincularlo.');
     } catch (error) {
       setAlbumCreateError(error instanceof Error ? error.message : 'No se pudo crear el álbum.');
     } finally {
@@ -3303,7 +3312,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
           )}
 
         {activeTab === "gallery" && (
-          <div className="space-y-4">
+          <div id="crear-album" className="scroll-mt-24 space-y-4">
             <label className="flex items-center gap-3 text-sm text-[var(--muted)]">
               <input
                 type="checkbox"
@@ -3323,7 +3332,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
                       Crear álbum rápido
                     </h3>
                     <p className="text-xs text-[var(--muted)]">
-                      Genera un álbum básico si no existe uno que puedas enlazar.
+                      {currentEventId ? "Al crearlo se vincula inmediatamente al evento." : "Guarda el evento para completar la vinculación."}
                     </p>
                   </div>
                   <button

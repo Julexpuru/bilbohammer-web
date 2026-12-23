@@ -6,7 +6,7 @@ Prioridad: P2
 Área: eventos
 Owner: shared
 Origen: bases y roster de ejemplo facilitados por el usuario
-Última actualización: 2026-12-19
+Última actualización: 2026-12-23
 
 ## Alcance analizado
 
@@ -75,3 +75,12 @@ Origen: bases y roster de ejemplo facilitados por el usuario
 - Todas las campañas narrativas comparten el editor de bloques y la presentación de Crónicas. El trasfondo de texto anterior se abre como párrafo. Las imágenes nuevas se suben al almacenamiento público de eventos y se guardan por URL. Los capítulos conservan su propio editor.
 - Migración aditiva `20261219150000_narrative_blocks_ptg_nodes`. Añade `NarrativeCampaign.introductionBlocks` y `NarrativeGeneral.ptgNode` opcionales. Aplicar antes de servir la versión nueva. Se mantienen los textos y coordenadas previos.
 - Validar con dos jugadores y organización en Render. Comprobar partida pendiente y aprobada, victoria de cada contrincante, comparación de rivales, corrección de posiciones, arrastre táctil, varias fichas por plan, fotos reales y edición de una crónica existente.
+
+## Revisión del 23 de diciembre de 2026
+
+- Los organizadores del evento comparten la gestión del álbum vinculado. La creación rápida lo vincula en la misma transacción y reserva al creador el rol OWNER en los colaboradores. Si se desvincula, el creador sigue teniendo acceso. El permiso de organización termina al desvincular. Un socio no puede asociar un álbum ajeno para obtener permisos.
+- El historial muestra los puntos de ejército en el orden de los jugadores y el ganador desde la perspectiva del resultado declarado. La revisión tiene su propia sección. Los botones distinguen falta de confirmación, borrador, secuencia lista y puntos contabilizados.
+- Un jugador puede dejar lista su secuencia antes de la aprobación. Al aprobar se aplican las listas en una transacción. Los borradores siguen pendientes y se pueden confirmar después. Una corrección reemplaza el resultado anterior. La gloria se calcula por fecha de partida, alta e identificador, junto con movimientos manuales por fecha. Se rechazan saldos intermedios negativos.
+- El renombre y las heridas se recalculan por identificador estable de unidad. Cada ajuste manual fija el contador editado hasta su última partida contabilizada. Los resultados posteriores parten de ese valor. Las retiradas, altas, senderos y cicatrices siguen siendo manuales.
+- Para rosters anteriores sin registro de ajustes, si el contador guardado difiere del valor inicial de la primera secuencia confirmada, se conserva como ajuste manual. Si coincide, se reproduce el historial. Revisar con el organizador casos de anotación parcial y partidas antiguas sin datos estructurados. Sin migración ni escritura masiva.
+- Historial público probado en Chrome a 390 y 1366 píxeles. La tabla admite desplazamiento horizontal dentro de su contenedor. Pendiente la subida real de fotos a R2 como socio. Prueba de integración opcional con PTG_INTEGRATION=1 en el esquema local desechable ptg_test.

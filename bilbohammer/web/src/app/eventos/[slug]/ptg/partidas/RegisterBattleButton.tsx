@@ -24,7 +24,7 @@ export default function RegisterBattleButton({ eventId, slug, participants, curr
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (event) => {
         event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); setBusy(true); setError("");
         if (data.get("playerId") === data.get("rivalId")) { setError("Selecciona dos jugadores diferentes."); setBusy(false); return; }
-        try { await submitBattle(data); form.reset(); setPlayerId(own?.id ?? ""); dialog.current?.close(); router.push(`/eventos/${slug}?tab=partidas#revisar-partidas`); router.refresh(); }
+        try { await submitBattle(data); form.reset(); setPlayerId(own?.id ?? ""); dialog.current?.close(); router.push(`/eventos/${slug}?tab=partidas#historial-partidas`); router.refresh(); }
         catch (err) { setError(err instanceof Error ? err.message : "No se pudo registrar la partida."); }
         finally { setBusy(false); }
       }}>

@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { buildEventSlug, extractEventIdFromSlug } from "@/lib/events/slug";
 import { ptgAccess } from "../../../access";
 import { ptgRosterSchema } from "@/lib/events/ptg-roster";
-import { gloryHistory, perspective, startAftermath } from "@/lib/events/ptg-aftermath";
+import { perspective, startAftermath } from "@/lib/events/ptg-aftermath";
+import { battleTime, confirmedPosts, orderKey, progressUnit, timeline } from "@/lib/events/ptg-progress";
 import { rosterHistory } from "../../../history";
 import AftermathEditor from "../../AftermathEditor";
 
@@ -23,13 +24,21 @@ export default async function PostBattlePage({ params }: { params: { slug: strin
     prisma.ptgRoster.findFirst({ where: { registrationId, eventId }, select: { data: true } }),
     rosterHistory(eventId, registrationId),
   ]);
-  const { balance } = gloryHistory(history.entries, history.posts.filter(p => p.battleId !== battle.id));
+  const key = orderKey(battleTime(battle));
+  const posts = confirmedPosts(history.posts);
+  const balance = timeline(history.entries, posts).filter(row => row.key < key).at(-1)?.balance ?? 0;
   const army = roster && ptgRosterSchema.parse(roster.data);
+  const units = army?.units.map(u => progressUnit(u, posts, posts, key)) ?? [];
   const { points, victory } = perspective(battle, registrationId);
-  const initial = startAftermath(record?.data, army?.units ?? [], points);
+  const initial = startAftermath(record?.data, units, points);
+  for (const row of initial.units) {
+    const unit = units.find(u => u.id === row.id);
+    if (unit && key > unit.progression.renown.after) row.renown = unit.renown;
+    if (unit && key > unit.progression.wounds.after) row.wounds = unit.wounds;
+  }
   const slug = buildEventSlug(eventId, access.event.title);
   return <main className="container mx-auto max-w-3xl space-y-5 px-4 py-8">
-    <Link className="underline" href={`/eventos/${slug}?tab=partidas#revisar-partidas`}>Volver a partidas</Link>
+    <Link className="underline" href={`/eventos/${slug}?tab=partidas#historial-partidas`}>Volver a partidas</Link>
     <h1 className="text-2xl font-semibold">Consecuencias de {access.registration?.playerName}</h1>
     <p>{battle.battlePlan} · {battle.playedAt.toISOString().slice(0, 10)} · {battle.status === "APPROVED" ? "Aprobada" : battle.status === "PENDING" ? "Pendiente" : "Rechazada"}</p>
     <AftermathEditor key={battle.id + registrationId} {...{ initial, eventId, registrationId, balance, victory, points }}

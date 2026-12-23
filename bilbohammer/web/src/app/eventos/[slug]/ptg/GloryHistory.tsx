@@ -1,5 +1,6 @@
+import { timeline } from "@/lib/events/ptg-progress";
 import Link from "next/link";
-import { conditions, expansions, gloryHistory, netGlory, unitResult, type Aftermath, type PostEntry, type LegacyEntry } from "@/lib/events/ptg-aftermath";
+import { conditions, expansions, gloryHistory, unitResult, type Aftermath, type PostEntry, type LegacyEntry } from "@/lib/events/ptg-aftermath";
 
 export function SequenceDetails({ data }: { data: Aftermath }) {
   const name = (id: string) => data.units.find(u => u.id === id)?.name;
@@ -45,13 +46,16 @@ export default function GloryHistory({ entries, posts, slug, registrationId, can
     <p className="text-sm text-[var(--muted)]">Solo se suman las consecuencias confirmadas de partidas aprobadas y los movimientos anteriores.
       {" "}<Link className="underline" href={`/eventos/${slug}?tab=partidas`}>Ver partidas narrativas</Link>.</p>
     {!posts.length && !entries.length && <p>Todavía no hay movimientos.</p>}
-    {posts.map(({ battleId, date, plan, data, totals }) => <details className="space-y-2 rounded-xl border border-white/10 p-3" key={battleId}>
-      <summary className="cursor-pointer">{date} · {plan} · {totals ? (netGlory(totals) > 0 ? "+" : "") + netGlory(totals) + " PG" : "Sin confirmar"}</summary>
-      {totals && <p>Ganados {totals.earned} · Recuperados {totals.refund} · Gastados {totals.spent}</p>}
-      <SequenceDetails data={data} />
-      {canEdit && <Link className="block text-sm underline" href={`/eventos/${slug}/ptg/partidas/${battleId}/${registrationId}`}>Editar consecuencias de la partida</Link>}
-    </details>)}
-    {!!entries.length && <h3 className="font-semibold">Movimientos anteriores</h3>}
-    {entries.map((e, i) => <p key={i} className="border-t border-white/10 pt-2 text-sm">{e.createdAt.slice(0, 10)} · {e.concept} · {e.amount > 0 ? "+" : ""}{e.amount} PG{e.notes && " · " + e.notes}</p>)}
+    {timeline(entries, posts).map(({ key, amount, balance, post, entry }) => {
+      const movement = (amount > 0 ? "+" : "") + amount + " PG · Saldo " + balance + " PG";
+      if (entry) return <p key={key} className="border-t border-white/10 pt-2 text-sm">{entry.createdAt.slice(0, 10)} · {entry.concept} · {movement}{entry.notes && " · " + entry.notes}</p>;
+      const { totals, plan, date, data, battleId } = post;
+      return <details className="space-y-2 rounded-xl border border-white/10 p-3" key={key}>
+        <summary className="cursor-pointer">{date} · {plan} · {totals ? movement : "Borrador sin contabilizar"}</summary>
+        {totals && <p>Ganados {totals.earned} · Recuperados {totals.refund} · Gastados {totals.spent}</p>}
+        <SequenceDetails data={data} />
+        {canEdit && <Link className="block text-sm underline" href={`/eventos/${slug}/ptg/partidas/${battleId}/${registrationId}`}>Editar consecuencias de la partida</Link>}
+      </details>;
+    })}
   </section>;
 }

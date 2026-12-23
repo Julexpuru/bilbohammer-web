@@ -38,7 +38,7 @@ export type UnitRecord = Aftermath["units"][number];
 export type Glory = { earned: number; refund: number; spent: number };
 export type Battle = { playerRegistrationId: string; outcome: string; data: unknown };
 export type LegacyEntry = { amount: number; concept: string; notes: string | null; createdAt: string };
-export type PostEntry = { battleId: string; date: string; plan: string; data: Aftermath; totals: Glory | null };
+export type PostEntry = { battleId: string; date: string; createdAt: string; plan: string; data: Aftermath; totals: Glory | null };
 
 export function perspective(battle: Battle, registrationId: string) {
   const first = battle.playerRegistrationId === registrationId;

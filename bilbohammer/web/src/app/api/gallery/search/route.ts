@@ -4,20 +4,22 @@ import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { userCanManageEvents, userCanManageGallery } from "@/lib/roles";
+import { userCanEditEvent, linkableAlbums } from "@/lib/roles";
 import { slugify } from "@/lib/slugify";
 
 export async function GET(request: Request) {
   const session = await auth();
-  if (!userCanManageEvents(session) && !userCanManageGallery(session)) {
+  const url = new URL(request.url);
+  const eventId = url.searchParams.get("eventId")?.trim() ?? "";
+  if (!await userCanEditEvent(session, eventId)) {
     return NextResponse.json({ error: "No autorizado." }, { status: 403 });
   }
 
-  const url = new URL(request.url);
+  const scope = linkableAlbums(session, eventId);
   const id = url.searchParams.get("id")?.trim();
   if (id) {
-    const album = await prisma.galleryAlbum.findUnique({
-      where: { id },
+    const album = await prisma.galleryAlbum.findFirst({
+      where: { AND: [{ id }, scope] },
       select: { id: true, slug: true, title: true },
     });
     return NextResponse.json({ results: album ? [album] : [] });
@@ -32,6 +34,7 @@ export async function GET(request: Request) {
 
   const results = await prisma.galleryAlbum.findMany({
     where: {
+      AND: [scope],
       OR: [
         { slug: { equals: slugCandidate } },
         { slug: { startsWith: slugCandidate } },

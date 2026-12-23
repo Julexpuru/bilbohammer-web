@@ -109,7 +109,7 @@ export default function RosterEditor({ initial, revision: initialRevision, entri
       <span className="text-sm">Puntos de unidades y Lugar de Ghyran: <strong>{total}</strong></span>
     </div>
     {error && <div role="alert" className="space-y-2 text-red-300"><p>{error}</p><button type="button" className={button} onClick={downloadDraft}>Descargar copia del roster</button></div>}{message && <p role="status" className="text-emerald-300">{message}</p>}
-    {editing && <p className="text-sm text-[var(--muted)]">Al guardar, quienes puedan ver el evento podrán consultar este roster y sus imágenes.</p>}
+    {editing && <p className="text-sm text-[var(--muted)]">Al guardar, quienes puedan ver el evento podrán consultar este roster y sus imágenes. Si ajustas el renombre o las heridas a mano, ese valor prevalecerá hasta la última partida contabilizada. Las siguientes se sumarán desde ahí.</p>}
     <Sections labels={tabs} active={tab} select={select} />
     {tab === "Ejército" && <>
       <Sections labels={armyTabs} active={army} select={selectArmy} />

@@ -125,18 +125,33 @@ export async function userCanEditEvent(
   return userIsEventOrganizer(session, eventId);
 }
 
-export function userCanEditAlbum(
+export async function userCanEditAlbum(
   session: Session | null | undefined,
-  collaboratorIds: string[]
-): "none" | "edit" | "admin" {
+  albumId: string
+): Promise<"none" | "edit" | "admin"> {
   if (hasClubPrivileges(session)) {
     return "admin";
   }
 
-  const userId = (session?.user as any)?.id as string | undefined;
-  if (userId && collaboratorIds.includes(userId)) {
-    return "edit";
-  }
+  const userId = resolveSessionUserId(session);
+  if (!albumId || userId == null) return "none";
+  const album = await prisma.galleryAlbum.findFirst({
+    where: { id: albumId, OR: [
+      { collaborators: { some: { userId } } },
+      { event: { organizers: { some: { userId } } } },
+    ] },
+    select: { id: true },
+  });
+  return album ? "edit" : "none";
+}
 
-  return "none";
+// Vincular concede edición a toda la organización. Evita apropiarse de un álbum ajeno.
+export function linkableAlbums(session: Session | null | undefined, eventId: string) {
+  if (userCanManageGallery(session)) return {};
+  const userId = resolveSessionUserId(session);
+  if (userId == null || !eventId) return { id: { in: [] } };
+  return { OR: [
+    { event: { id: eventId } },
+    { event: null, collaborators: { some: { userId, role: "OWNER" } } },
+  ] };
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { userCanManageEvents, userCanManageGallery } from "@/lib/roles";
+import { userCanEditEvent } from "@/lib/roles";
+import { resolveSessionUserId } from "@/lib/event-registrations";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/slugify";
 
@@ -70,9 +71,6 @@ function normalizeGameFacet(game: unknown): string {
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!userCanManageGallery(session) && !userCanManageEvents(session)) {
-    return NextResponse.json({ error: "No autorizado." }, { status: 403 });
-  }
 
   let payload: Record<string, unknown>;
   try {
@@ -81,7 +79,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Cuerpo de la solicitud inválido." }, { status: 400 });
   }
 
-  const rawTitle = safeOptionalString(payload.title);
+  const eventId = safeOptionalString(payload?.eventId);
+  const userId = resolveSessionUserId(session);
+  if (!userId || !await userCanEditEvent(session, eventId)) {
+    return NextResponse.json({ error: "No autorizado." }, { status: 403 });
+  }
+  const rawTitle = safeOptionalString(payload?.title);
   if (!rawTitle) {
     return NextResponse.json({ error: "El título del álbum es obligatorio." }, { status: 400 });
   }
@@ -100,23 +103,30 @@ export async function POST(request: Request) {
 
   const slug = await uniqueAlbumSlug(rawTitle);
 
+  const occupied = new Error("Evento con álbum");
   try {
-    const album = await prisma.galleryAlbum.create({
-      data: {
-        slug,
-        title: rawTitle,
-        description,
-        location,
-        displayDate,
-        dateISO,
-        facetYear: year,
-        facetGame,
-        facetFormat,
-      },
+    const album = await prisma.$transaction(async tx => {
+      const created = await tx.galleryAlbum.create({
+        data: {
+          slug, title: rawTitle, description, location, displayDate, dateISO,
+          facetYear: year, facetGame, facetFormat,
+          collaborators: { create: { userId, role: "OWNER" } },
+        },
+      });
+      if (eventId) {
+        const linked = await tx.event.updateMany({
+          where: { id: eventId, albumId: null }, data: { albumId: created.id },
+        });
+        if (!linked.count) throw occupied;
+      }
+      return created;
     });
 
     return NextResponse.json({ album: { id: album.id, slug: album.slug, title: album.title } }, { status: 201 });
   } catch (error) {
+    if (error === occupied) return NextResponse.json({
+      error: "El evento ya tiene álbum. Guarda la desvinculación antes de crear otro.",
+    }, { status: 409 });
     console.error("Error creando álbum", error);
     return NextResponse.json({ error: "No se pudo crear el álbum." }, { status: 500 });
   }

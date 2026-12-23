@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
-import { userCanEditEvent } from "@/lib/roles";
+import { linkableAlbums, userCanEditEvent } from "@/lib/roles";
 import {
   parseEventPayload,
   computeInternalFlag,
@@ -103,6 +103,11 @@ export async function PUT(request: Request, { params }: RouteParams) {
     const isInternal = await computeInternalFlag(prisma, parsed.organizers, parsed.organizations, parsed.eventData.isInternal);
 
     const { gameId, albumId, chronicleArticleId, ...restEventData } = parsed.eventData;
+    if (albumId && !await prisma.galleryAlbum.findFirst({
+      where: { AND: [{ id: albumId }, linkableAlbums(session, params.id)] }, select: { id: true },
+    })) {
+      return NextResponse.json({ error: "No puedes vincular ese álbum." }, { status: 403 });
+    }
     const eventData = restEventData as Omit<Prisma.EventUpdateInput, "chronicleArticleId">;
     delete (eventData as AnyObject).chronicleArticleId;
     delete (eventData as AnyObject).gameId;

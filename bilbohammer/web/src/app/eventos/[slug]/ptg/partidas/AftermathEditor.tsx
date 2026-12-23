@@ -88,7 +88,7 @@ export default function AftermathEditor(props: Props) {
         setRevision(result.revision);
         setConfirmed(confirm);
         setDirty(false);
-        setNotice(confirm ? "Consecuencias confirmadas. Historial de gloria actualizado." : "Borrador guardado sin modificar la gloria.");
+        setNotice(result.applied ? "Consecuencias aplicadas al roster." : confirm ? "Secuencia lista para la aprobación." : "Borrador guardado sin modificar la gloria.");
         router.refresh();
       } else setError(result.error);
     } catch { setError("No se pudo guardar. Conserva los cambios e inténtalo de nuevo."); }
@@ -96,7 +96,7 @@ export default function AftermathEditor(props: Props) {
   }
 
   return <fieldset disabled={busy || status === "REJECTED"} className="min-w-0 space-y-4">
-    <p className="text-sm text-[var(--muted)]">Registra las tiradas hechas en mesa. La confirmación actualiza los puntos de gloria. Aplica los cambios de unidades, senderos y heridas en el roster.</p>
+    <p className="text-sm text-[var(--muted)]">Registra las tiradas hechas en mesa. Se actualizarán la gloria, el renombre y las heridas de las unidades del roster. Los cambios de sendero, altas y retiradas se hacen a mano.</p>
     <Sections labels={steps} active={step} select={select} />
     {step === steps[0] && <section className={card}>
       <h2 className="text-xl font-semibold">Recompensa acordada con el rival</h2>
@@ -191,16 +191,16 @@ export default function AftermathEditor(props: Props) {
       {options.url && <a className="self-center text-sm underline" href={options.url + "#PATH-TO-GLORY"} target="_blank" rel="noreferrer">Reglas de facción</a>}
     </div>
     <p className="text-sm">Ganados {totals.earned} · Recuperados {totals.refund} · Gastados {totals.spent} · <strong>Saldo previsto {props.balance + netGlory(totals)} PG</strong></p>
-    {status === "PENDING" && <p className="text-amber-200">Guarda el borrador y vuelve a confirmarlo tras la aprobación de la partida.</p>}
+    {status === "PENDING" && <p className="text-amber-200">{confirmed ? "Secuencia lista." : "Puedes dejar la secuencia lista."} Se aplicará cuando la organización apruebe la partida.</p>}
     <p className="text-sm text-[var(--muted)]">Quienes puedan ver el evento podrán consultar las consecuencias confirmadas. Los borradores solo los veis tú y la organización.</p>
     {error && <p role="alert" className="text-red-300">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <div className="flex flex-wrap gap-3">
-      {!confirmed && status !== "REJECTED" && <button type="button" className={button} onClick={() => save(false)}>Guardar borrador</button>}
-      {status === "APPROVED" && <button type="button" disabled={confirmed && !dirty} className={button + " bg-emerald-700"} onClick={() => {
-        if (window.confirm("¿Confirmar este resultado? El saldo de gloria quedará en " + (props.balance + netGlory(totals)) + " PG. Revisa antes si ya lo anotaste como movimiento manual.")) void save(true);
+      {(!confirmed || status === "PENDING") && status !== "REJECTED" && <button type="button" className={button} onClick={() => save(false)}>{confirmed ? "Volver a borrador" : "Guardar borrador"}</button>}
+      {status !== "REJECTED" && <button type="button" disabled={confirmed && !dirty} className={button + " bg-emerald-700"} onClick={() => {
+        if (window.confirm("¿Confirmar las consecuencias? Saldo previsto tras esta partida de " + (props.balance + netGlory(totals)) + " PG. Revisa antes si ya lo anotaste a mano.")) void save(true);
       }}>
-        {confirmed ? "Guardar corrección" : "Confirmar consecuencias"}
+        {confirmed ? "Guardar corrección" : status === "PENDING" ? "Dejar lista para aprobación" : "Confirmar consecuencias"}
       </button>}
     </div>
   </fieldset>;

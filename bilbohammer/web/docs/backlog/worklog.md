@@ -2,6 +2,10 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2026-12-23
+
+- BH-024. Permisos de álbum por evento, historial tabular y revisión independiente. Secuencias listas antes de aprobar y recálculo cronológico de gloria, renombre y heridas con protección de ajustes manuales. Validación con PostgreSQL local. Pendiente de confirmación antes del despliegue.
+
 ## 2026-12-19
 
 - BH-022 permite a los inscritos sin general crear su primera ficha y subir el retrato. La organización mantiene sus permisos de gestión. Sin migración.

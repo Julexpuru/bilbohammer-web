@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { describePtgRosterIssue, MAX_PTG_ROSTER_BYTES, ptgRosterSchema } from "@/lib/events/ptg-roster";
-import { aftermathSchema, calculateGlory, checkSequence, gloryHistory, netGlory, perspective } from "@/lib/events/ptg-aftermath";
-import { rosterHistory } from "./history";
+import { aftermathSchema, calculateGlory, checkSequence, perspective, recordedGlory } from "@/lib/events/ptg-aftermath";
+import { battleTime, confirmedPosts, manualUnit, progressUnit } from "@/lib/events/ptg-progress";
+import { applySequence, rosterHistory } from "./history";
 import { ptgAccess } from "./access";
 import { createUserNotification } from "@/lib/notifications";
 import { UserNotificationType } from "@prisma/client";
@@ -32,6 +33,13 @@ export async function saveRoster(form: FormData) {
   const revisionRaw = str(form, "revision"), revision = Number(revisionRaw);
   if (!revisionRaw || !Number.isInteger(revision) || revision < -1) return { ok: false as const, error: "No se ha podido comprobar la versión del roster. Copia los cambios antes de recargar." };
   try {
+    const army = validation.data;
+    if (army.units.length) {
+      const saved = revision < 0 ? null : await prisma.ptgRoster.findFirst({ where: { eventId, registrationId, revision } });
+      const previous = saved ? confirmedPosts((await rosterHistory(eventId, registrationId)).posts) : [];
+      const existing = saved ? ptgRosterSchema.parse(saved.data).units.map(u => progressUnit(u, previous, previous)) : [];
+      army.units = army.units.map(u => manualUnit(u, existing.find(old => old.id === u.id), previous));
+    }
     if (revision === -1) {
       await prisma.ptgRoster.create({ data: { eventId, registrationId, data: validation.data } });
     } else {
@@ -69,7 +77,7 @@ export async function submitBattle(form: FormData) {
   if (!autoApprove) {
     try {
       const organizers = await prisma.eventOrganizer.findMany({ where: { eventId, userId: { not: userId } }, select: { userId: true } });
-      await Promise.all(organizers.map(({ userId: recipientUserId }) => createUserNotification({ recipientUserId, actorUserId: userId, type: UserNotificationType.COMPETITIVE_REPORT_PENDING, title: "Partida narrativa pendiente", body: `Hay una partida pendiente de revisión en ${event.title}.`, linkUrl: `/eventos/${buildEventSlug(event.id, event.title)}/ptg/partidas`, dedupeKey: `ptg-battle-pending:${battle.id}:${recipientUserId}` })));
+      await Promise.all(organizers.map(({ userId: recipientUserId }) => createUserNotification({ recipientUserId, actorUserId: userId, type: UserNotificationType.COMPETITIVE_REPORT_PENDING, title: "Partida narrativa pendiente", body: `Hay una partida pendiente de revisión en ${event.title}.`, linkUrl: `/eventos/${buildEventSlug(event.id, event.title)}?tab=partidas#revisar-partidas`, dedupeKey: `ptg-battle-pending:${battle.id}:${recipientUserId}` })));
     } catch (error) { console.error("[ptg] No se pudo enviar el aviso de revisión", error); }
   }
   refresh(str(form, "slug"));
@@ -79,14 +87,40 @@ export async function reviewBattle(form: FormData) {
   const eventId = str(form, "eventId"), id = str(form, "battleId"), decision = str(form, "decision"), reason = str(form, "reason");
   const { userId, canManage, event } = await ptgAccess(eventId);
   if (!canManage || !["APPROVED", "REJECTED"].includes(decision) || reason.length > 3000) throw new Error("No autorizado o decisión no válida.");
-  const result = await prisma.ptgBattle.updateMany({ where: { id, eventId, status: "PENDING" }, data: { status: decision, reviewedById: userId, reviewedAt: new Date(), rejectionReason: decision === "REJECTED" ? reason || null : null } });
-  if (!result.count) throw new Error("La partida ya no está pendiente.");
+  try {
+    await prisma.$transaction(async tx => {
+      const match = await tx.ptgBattle.findFirst({ where: { id, eventId, status: "PENDING" } });
+      if (!match) throw new ReviewError("La partida ya no está pendiente.");
+      const ids = [match.playerRegistrationId, match.rivalRegistrationId].sort();
+      for (const registrationId of ids) {
+        await tx.$queryRaw`SELECT id FROM "EventRegistration" WHERE id = ${registrationId} AND "eventId" = ${eventId} FOR UPDATE`;
+      }
+      if (decision === "APPROVED") {
+        const sequences = await tx.ptgPostBattle.findMany({ where: { battleId: id, registrationId: { in: ids } } });
+        for (const row of sequences) {
+          const totals = recordedGlory(row.data, true);
+          if (!totals) continue;
+          const data = aftermathSchema.parse(row.data);
+          const error = await applySequence(tx, eventId, row.registrationId, {
+            ...battleTime(match), plan: match.battlePlan, data, totals,
+          });
+          if (error) throw new ReviewError((row.registrationId === match.playerRegistrationId ? "Primer jugador. " : "Segundo jugador. ") + error);
+        }
+      }
+      const result = await tx.ptgBattle.updateMany({ where: { id, eventId, status: "PENDING" }, data: { status: decision, reviewedById: userId, reviewedAt: new Date(), rejectionReason: decision === "REJECTED" ? reason || null : null } });
+      if (!result.count) throw new ReviewError("La partida ya no está pendiente.");
+    });
+  } catch (error) {
+    return { error: error instanceof ReviewError ? error.message : "No se pudo revisar la partida. Inténtalo de nuevo." };
+  }
   try {
     const battle = await prisma.ptgBattle.findUnique({ where: { id }, select: { submittedById: true } });
     if (battle && battle.submittedById !== userId) await createUserNotification({ recipientUserId: battle.submittedById, actorUserId: userId, type: decision === "APPROVED" ? UserNotificationType.COMPETITIVE_REPORT_APPROVED : UserNotificationType.COMPETITIVE_REPORT_REJECTED, title: decision === "APPROVED" ? "Partida narrativa aprobada" : "Partida narrativa rechazada", body: `La organización ha ${decision === "APPROVED" ? "aprobado" : "rechazado"} tu partida en ${event.title}.`, linkUrl: `/eventos/${buildEventSlug(event.id, event.title)}/ptg/partidas`, dedupeKey: `ptg-battle-reviewed:${id}:${battle.submittedById}` });
   } catch (error) { console.error("[ptg] No se pudo enviar el aviso del resultado", error); }
   refresh(str(form, "slug"));
 }
+
+class ReviewError extends Error {}
 
 export async function savePostBattle(form: FormData) {
   const eventId = str(form, "eventId"), registrationId = str(form, "registrationId"), battleId = str(form, "battleId");
@@ -111,30 +145,32 @@ export async function savePostBattle(form: FormData) {
       await tx.$queryRaw`SELECT id FROM "EventRegistration" WHERE id = ${registrationId} AND "eventId" = ${eventId} FOR UPDATE`;
       const battle = await tx.ptgBattle.findFirst({
         where: { id: battleId, eventId, OR: [{ playerRegistrationId: registrationId }, { rivalRegistrationId: registrationId }] },
-        select: { playerRegistrationId: true, outcome: true, data: true, status: true },
+        select: { id: true, playedAt: true, createdAt: true, battlePlan: true, playerRegistrationId: true, outcome: true, data: true, status: true },
       });
       if (!battle || battle.status === "REJECTED") return { error: "Esta partida no admite cambios." };
       const key = { battleId, registrationId };
       const current = await tx.ptgPostBattle.findUnique({ where: { battleId_registrationId: key } });
       if ((current?.updatedAt.toISOString() ?? "") !== revision) return { error: conflict };
-      if (!confirm && (current?.data as { confirmed?: boolean } | undefined)?.confirmed)
+      if (!confirm && battle.status === "APPROVED" && (current?.data as { confirmed?: boolean } | undefined)?.confirmed)
         return { error: "Guarda la corrección como confirmada para conservar el historial." };
       const { points, victory } = perspective(battle, registrationId);
       data.opponentPoints = points ?? data.opponentPoints;
       const totals = calculateGlory(data, victory);
       if (confirm) {
-        if (battle.status !== "APPROVED") return { error: "La organización debe aprobar la partida antes de confirmar los puntos." };
         const error = checkSequence(data);
         if (error) return { error };
-        const { entries, posts } = await rosterHistory(eventId, registrationId, tx);
-        const { balance } = gloryHistory(entries, posts.filter(p => p.battleId !== battleId));
-        if (balance + netGlory(totals) < 0) return { error: "Esta operación dejaría el saldo de gloria en negativo." };
+        if (battle.status === "APPROVED") {
+          const issue = await applySequence(tx, eventId, registrationId, {
+            ...battleTime(battle), plan: battle.battlePlan, data, totals,
+          });
+          if (issue) return { error: issue };
+        }
       }
       const payload = { ...data, confirmed: confirm, totals, actorId: access.userId };
       const saved = await tx.ptgPostBattle.upsert({
         where: { battleId_registrationId: key }, create: { ...key, data: payload }, update: { data: payload },
       });
-      return { revision: saved.updatedAt.toISOString() };
+      return { revision: saved.updatedAt.toISOString(), applied: confirm && battle.status === "APPROVED" };
     });
     if ("revision" in result) {
       try { refresh(buildEventSlug(eventId, access.event.title)); }
