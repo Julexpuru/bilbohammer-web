@@ -4,6 +4,8 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-27
 
+- Las tablas competitivas ordenan las fechas por instante de juego y alta, los marcadores y porcentajes por su valor numérico y los enlaces por nombre. Gestión de usuarios interpreta fechas solo en sus columnas de fecha. El historial narrativo permite alternar el sentido de la fecha sin modificar el orden de cálculo de las consecuencias.
+
 - BH-024 · Validaciones de consecuencias por unidad, desglose de saldos, hora de alta, senderos personalizados y edición compartida del relato de partida.
 
 - BH-029 · Variante AoS Anarka 26/27 con diferencial WTC, pintura por jugador y migración del histórico del evento.

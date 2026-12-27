@@ -8,6 +8,7 @@ import type { ColumnConfig, PreparedRow } from "./table-config";
 import { COLUMN_LABELS } from "./table-config";
 import { formatClubDateTime, getClubDateTimeFormatter } from "@/lib/date-format";
 import { getUserDisplayName } from "@/lib/user-display";
+import { compareUserFields } from "@/lib/table-order";
 
 type RowData = PreparedRow;
 
@@ -89,15 +90,6 @@ function normalizeForCompare(columnKey: string, value: string | undefined): stri
   if (columnKey === "roles") return normalizeRoles(value);
   if (columnKey === "isActive") return isActiveValue(value) ? "true" : "false";
   return value.trim();
-}
-
-function parseSortableValue(value: string | undefined) {
-  if (!value) return { kind: "empty" as const, value: "" };
-  const numeric = Number(value);
-  if (!Number.isNaN(numeric)) return { kind: "number" as const, value: numeric };
-  const dateMs = Date.parse(value);
-  if (!Number.isNaN(dateMs)) return { kind: "date" as const, value: dateMs };
-  return { kind: "string" as const, value: value.toLowerCase() };
 }
 
 const DATE_COLUMNS = new Set(["lastLoginAt", "membershipSince", "membershipUntil", "createdAt", "updatedAt"]);
@@ -1196,18 +1188,8 @@ export function UserManagementView({ columns, initialRows }: Props) {
     const entries = [...filteredEntries];
     if (!sortState) return entries;
     const { key, direction } = sortState;
-    const multiplier = direction === "asc" ? 1 : -1;
-    const order = ["empty", "number", "date", "string"];
-    return entries.sort((a, b) => {
-      const left = parseSortableValue(a.row[key]);
-      const right = parseSortableValue(b.row[key]);
-      if (left.kind !== right.kind) {
-        return (order.indexOf(left.kind) - order.indexOf(right.kind)) * multiplier;
-      }
-      if (left.value < right.value) return -1 * multiplier;
-      if (left.value > right.value) return 1 * multiplier;
-      return 0;
-    });
+    const date = isDateColumnKey(key);
+    return entries.sort((a, b) => compareUserFields(a.row[key] ?? "", b.row[key] ?? "", date, direction));
   }, [filteredEntries, sortState]);
 
   useEffect(() => {

@@ -9,13 +9,9 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
+import { compareTableValues, type TableValue } from "@/lib/table-order";
 
-export type CompetitiveTableLinkValue = {
-  label: string;
-  href: string;
-};
-
-export type CompetitiveTableValue = string | number | boolean | CompetitiveTableLinkValue | null;
+type CompetitiveTableValue = TableValue;
 
 export type CompetitiveTableRow = {
   id: string;
@@ -45,7 +41,7 @@ function renderValue(value: CompetitiveTableValue) {
 }
 
 function renderCellValue(value: CompetitiveTableValue) {
-  if (value && typeof value === "object") {
+  if (value && typeof value === "object" && "href" in value) {
     return (
       <a className="font-semibold text-sky-100 underline-offset-4 hover:underline" href={value.href}>
         {value.label}
@@ -83,9 +79,11 @@ export default function CompetitiveDataTable({
     () =>
       columns.map((column) => ({
         id: column.id,
-        accessorKey: column.id,
+        accessorFn: (row: CompetitiveTableRow) => row[column.id] === "" ? undefined : row[column.id] ?? undefined,
+        sortUndefined: "last" as const,
+        sortingFn: (a, b) => compareTableValues(a.original[column.id], b.original[column.id]),
         header: column.label,
-        cell: (info) => renderCellValue(info.getValue() as CompetitiveTableValue),
+        cell: (info) => renderCellValue(info.row.original[column.id]),
         meta: { numeric: column.numeric, hideOnMobile: column.hideOnMobile, help: column.help },
       })),
     [columns],
@@ -131,6 +129,7 @@ export default function CompetitiveDataTable({
                       return (
                         <th
                           key={header.id}
+                          aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none"}
                           className={`sticky top-0 z-20 whitespace-nowrap border-b border-white/10 bg-zinc-950 px-2 py-2 sm:px-4 sm:py-3 ${
                             meta?.numeric ? "text-right" : "text-left"
                           }`}

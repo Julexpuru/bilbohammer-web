@@ -24,6 +24,7 @@ type Params = {
 
 type SearchParams = {
   tab?: string;
+  ordenFecha?: string;
 };
 
 type TabId = "descripcion" | "archivos" | "clasificacion" | "cronica" | "galeria" | "ubicacion" | "campana" | "capitulos" | "generales" | "mapa" | "partidas";
@@ -545,7 +546,7 @@ export default async function EventDetailPage({
       )}
 
       <section className="space-y-6 rounded-3xl border border-white/10 bg-black/20 p-6 shadow-lg">
-        {activeTab === "partidas" && canViewPtg && <PtgBattlesPanel eventSlug={canonicalSlug} />}
+        {activeTab === "partidas" && canViewPtg && <PtgBattlesPanel eventSlug={canonicalSlug} ascending={searchParams?.ordenFecha === "asc"} />}
         {(activeTab === "campana" || activeTab === "capitulos" || activeTab === "generales" || activeTab === "mapa") && <NarrativeContent slug={canonicalSlug} section={activeTab} />}
         {!activeTab && (
           <p className="text-sm text-[var(--muted)]">

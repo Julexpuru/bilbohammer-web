@@ -15,7 +15,7 @@ import { reportVersion } from "../report";
 const button = "inline-block rounded-xl border px-3 py-2 text-sm";
 const nick = (p: { playerName: string; user: { nick: string | null } | null }) => p.user?.nick?.trim() || p.playerName;
 
-export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string }) {
+export default async function PtgBattlesPanel({ eventSlug, ascending = false }: { eventSlug: string; ascending?: boolean }) {
   const eventId = extractEventIdFromSlug(eventSlug);
   let access: Awaited<ReturnType<typeof ptgViewAccess>>;
   try { access = await ptgViewAccess(eventId); } catch { notFound(); }
@@ -59,9 +59,15 @@ export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string
     {!battles.length ? <p>Todavía no hay partidas.</p> : <div className="overflow-x-auto rounded-2xl border border-white/10">
       <table className="w-full text-left text-sm [&_td]:p-3 [&_th]:p-3">
         <thead className="bg-white/5 text-xs uppercase tracking-wider"><tr>
-          {["Fecha", "Mapa", "Jugador 1", "Jugador 2", "Puntos de ejército", "Ganador", "Descripción", "Estado"].map(h => <th scope="col" key={h}>{h}</th>)}
+          <th scope="col" aria-sort={ascending ? "ascending" : "descending"}>
+            <Link href={`/eventos/${slug}?tab=partidas&ordenFecha=${ascending ? "desc" : "asc"}#historial-partidas`}
+              className="whitespace-nowrap hover:underline" aria-label={ascending ? "Fecha, mostrar recientes primero" : "Fecha, mostrar antiguas primero"}>
+              Fecha {ascending ? "↑" : "↓"}
+            </Link>
+          </th>
+          {["Mapa", "Jugador 1", "Jugador 2", "Puntos de ejército", "Ganador", "Descripción", "Estado"].map(h => <th scope="col" key={h}>{h}</th>)}
         </tr></thead>
-        <tbody>{battles.map(b => {
+        <tbody>{(ascending ? [...battles].reverse() : battles).map(b => {
           const { data, winner, date, points, description } = info(b);
           const version = canManage ? reportVersion(b) : "";
           const canWrite = canManage || own?.id === b.playerRegistrationId || own?.id === b.rivalRegistrationId;
