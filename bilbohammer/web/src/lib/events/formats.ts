@@ -5,6 +5,7 @@ type EventFormat = { value: string; label: string; type: string; game: string };
 
 // Los identificadores son estables: pueden usarse para especializar comportamiento en el futuro.
 const SPECIFIC_FORMATS: readonly EventFormat[] = [
+  { value: "AOS_ANARKA_26_27", label: "AoS Anarka 26/27", type: "LEAGUE", game: "aos" },
   { value: "PALADIN", label: "Liga Paladín", type: "LEAGUE", game: "w40k" },
   { value: "PATH_TO_GLORY_BLIGHTED_WILDS", label: "Path to Glory: Blighted Wilds", type: "NARRATIVE", game: "aos" },
 ];

@@ -1,4 +1,6 @@
+import AnarkaFields from "@/components/AnarkaFields";
 import { CompetitiveMatchStatus, EventRegistrationStatus } from "@prisma/client";
+import { applyAnarkaResult } from "@/lib/competitive-matches";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -111,7 +113,7 @@ export default async function CompetitiveMatchDetailPage({
         eventId,
       },
       include: {
-        event: { select: { id: true, title: true } },
+        event: { select: { id: true, title: true, format: true } },
         game: { select: { name: true, slug: true } },
         players: { orderBy: { participantOrder: "asc" } },
         createdBy: { select: { id: true, nick: true, name: true, email: true } },
@@ -156,6 +158,8 @@ export default async function CompetitiveMatchDetailPage({
       })
     : [];
 
+  const anarka = match.event.format === "AOS_ANARKA_26_27";
+  if (anarka) applyAnarkaResult(match.players, match.directWtc);
   const eventSlug = buildEventSlug(match.event.id, match.event.title);
   const competitiveHref = `/eventos/${eventSlug}/competitivo`;
   const sourceReport = match.sourceReport;
@@ -226,7 +230,7 @@ export default async function CompetitiveMatchDetailPage({
               </div>
               <div>
                 <dt className="text-xs uppercase tracking-[0.22em] text-[var(--muted)]">Puntos</dt>
-                <dd className="mt-1 text-white">{player.score}</dd>
+                <dd className="mt-1 text-white">{player.score}{anarka && ` ${match.directWtc ? "WTC" : "VP"} · ${player.fullyPainted ? "Todo pintado" : "Pintura incompleta"}`}</dd>
               </div>
             </dl>
           </article>
@@ -300,6 +304,7 @@ export default async function CompetitiveMatchDetailPage({
             <form action={updateApprovedCompetitiveMatchAction} className="mt-4 space-y-4">
               <input type="hidden" name="eventId" value={match.event.id} />
               <input type="hidden" name="matchId" value={match.id} />
+              {anarka && <AnarkaFields directWtc={match.directWtc} firstPainted={firstPlayer.fullyPainted} secondPainted={secondPlayer.fullyPainted} />}
               <div className="grid gap-3 md:grid-cols-3">
                 <select
                   name="kind"
@@ -350,7 +355,7 @@ export default async function CompetitiveMatchDetailPage({
                     className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
                   />
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <select
+                    {!anarka && (<select
                       name="firstOutcome"
                       defaultValue={firstPlayer?.outcome ?? "WIN"}
                       className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
@@ -358,7 +363,7 @@ export default async function CompetitiveMatchDetailPage({
                       <option value="WIN">Victoria</option>
                       <option value="DRAW">Empate</option>
                       <option value="LOSS">Derrota</option>
-                    </select>
+                    </select>)}
                     <input
                       name="firstScore"
                       type="number"
@@ -400,7 +405,7 @@ export default async function CompetitiveMatchDetailPage({
                     required
                     className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
                   />
-                  <p className="text-xs text-[var(--muted)]">El resultado del segundo jugador se calcula como el opuesto.</p>
+                  {!anarka && <p className="text-xs text-[var(--muted)]">El resultado del segundo jugador se calcula como el opuesto.</p>}
                 </div>
               </div>
 

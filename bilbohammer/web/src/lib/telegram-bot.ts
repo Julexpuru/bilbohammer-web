@@ -10,7 +10,7 @@ import {
   Prisma,
 } from "@prisma/client";
 
-import { createCompetitiveMatchReport, getCompetitiveEventSettings } from "@/lib/competitive-matches";
+import { anarkaPoints, anarkaOutcome, createCompetitiveMatchReport, getCompetitiveEventSettings } from "@/lib/competitive-matches";
 import { extractEventIdFromSlug } from "@/lib/events/slug";
 import { FACTIONS, fallbackGameName } from "@/lib/games";
 import { canonicalFactionLabel } from "./faction-names";
@@ -91,6 +91,10 @@ type SessionPayload = {
   rivalName?: string;
   rivalFaction?: string;
   outcome?: CompetitiveMatchOutcome;
+  anarka?: boolean;
+  directWtc?: boolean;
+  playerPainted?: boolean;
+  rivalPainted?: boolean;
   playerScore?: number;
   rivalScore?: number;
   playedAt?: string;
@@ -597,6 +601,7 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<Tel
     const nextPayload: SessionPayload = {
       ...payload,
       rivalRegistrationId: undefined,
+      rivalPainted: false,
       rivalUserId: undefined,
       rivalName: undefined,
       rivalFaction: undefined,
@@ -713,6 +718,14 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<Tel
   if (data === "tg:date:today") {
     const nextPayload = { ...payload, playedAt: todayIsoDate(), returnToConfirm: undefined };
     return { ...(await continueAfterDate(session.id, chatId, nextPayload)), callbackQueryId: callback.id };
+  }
+
+  if (session.step === "CONFIRM" && payload.anarka && ["tg:paint:self", "tg:paint:rival", "tg:wtc"].includes(data)) {
+    const next = { ...payload };
+    if (data === "tg:paint:self") next.playerPainted = !payload.playerPainted;
+    if (data === "tg:paint:rival") next.rivalPainted = !payload.rivalPainted;
+    if (data === "tg:wtc") next.directWtc = !payload.directWtc;
+    return { ...(await continueAfterDate(session.id, chatId, next)), callbackQueryId: callback.id };
   }
 
   if (data === "tg:confirm") {
@@ -869,12 +882,20 @@ async function continueAfterRivalFaction(sessionId: string, chatId: number | str
     return continueAfterDate(sessionId, chatId, { ...payload, returnToConfirm: undefined });
   }
 
+  if ((await reportSettingsForPayload(payload))?.anarka) {
+    await updateSession(sessionId, "PLAYER_SCORE", { ...payload, anarka: true });
+    return singleMessage(chatId, "Indica tus puntos GW (0–100) o WTC. Si sumáis 20 podrás elegir el formato al confirmar.", cancelKeyboard());
+  }
   await updateSession(sessionId, "SELECT_OUTCOME", payload);
   return askOutcome(chatId);
 }
 
 async function continueAfterDate(sessionId: string, chatId: number | string, payload: SessionPayload) {
   const cleanPayload = { ...payload, returnToConfirm: undefined };
+  if (payload.anarka && payload.playerScore != null && payload.rivalScore != null) {
+    cleanPayload.directWtc = Boolean(payload.directWtc && payload.playerScore + payload.rivalScore === 20);
+    cleanPayload.outcome = anarkaOutcome(anarkaPoints(payload.playerScore, payload.rivalScore, cleanPayload.directWtc));
+  }
   await updateSession(sessionId, "CONFIRM", cleanPayload);
   return singleMessage(chatId, buildConfirmationText(cleanPayload), await buildConfirmationKeyboard(cleanPayload));
 }
@@ -904,6 +925,7 @@ async function confirmGuidedReport(
   try {
     const report = await createCompetitiveMatchReport({
       eventId: payload.eventId!,
+      directWtc: payload.directWtc,
       gameId: payload.gameId ?? null,
       kind: payload.kind!,
       playedAt,
@@ -919,6 +941,7 @@ async function confirmGuidedReport(
           factionLabel: payload.playerFaction!,
           outcome,
           score: payload.playerScore!,
+          fullyPainted: payload.playerPainted,
         },
         {
           userId: payload.rivalUserId ?? null,
@@ -926,6 +949,7 @@ async function confirmGuidedReport(
           factionLabel: payload.rivalFaction!,
           outcome: rivalOutcome,
           score: payload.rivalScore!,
+          fullyPainted: payload.rivalPainted,
         },
       ],
     });
@@ -966,6 +990,7 @@ function buildConfirmationText(payload: SessionPayload) {
     `Tú: ${payload.playerName} | ${payload.playerFaction} | ${outcomeLabel} | ${payload.playerScore}`,
     `Rival: ${payload.rivalName} | ${payload.rivalFaction} | ${payload.rivalScore}`,
     "",
+    ...(payload.anarka ? [`Formato ${payload.directWtc ? "WTC" : "GW"} · Todo pintado · Tú ${payload.playerPainted ? "sí" : "no"} · Rival ${payload.rivalPainted ? "sí" : "no"}`] : []),
     "¿Enviar para revisión?",
   ].join("\n");
 }
@@ -983,6 +1008,17 @@ async function buildConfirmationKeyboard(payload: SessionPayload) {
     ],
     [{ text: "Cambiar fecha", data: "tg:edit:date" }],
   ];
+
+  if (payload.anarka) {
+    rows[2] = [{ text: "Cambiar puntos", data: "tg:edit:scores" }];
+    rows.unshift([
+      { text: `${payload.playerPainted ? "☑" : "☐"} Todo pintado`, data: "tg:paint:self" },
+      { text: `${payload.rivalPainted ? "☑" : "☐"} Rival pintado`, data: "tg:paint:rival" },
+    ]);
+    if (payload.playerScore! + payload.rivalScore! === 20) {
+      rows.unshift([{ text: payload.directWtc ? "Usar GW" : "Usar WTC", data: "tg:wtc" }]);
+    }
+  }
 
   if (payload.playerUserId) {
     const leagues = await listLeagueOptionsForUser(payload.playerUserId);

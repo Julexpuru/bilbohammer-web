@@ -194,6 +194,7 @@ function ReportCard({
   report,
   registrations,
   showReportRound,
+  anarka,
   scoringMode,
 }: {
   eventId: string;
@@ -205,6 +206,7 @@ function ReportCard({
   registrations: RegistrationOption[];
   showReportRound: boolean;
   scoringMode: CompetitiveReportScoringMode;
+  anarka: boolean;
 }) {
   const [firstPlayer, secondPlayer] = report.players;
   const firstRegistrationId = resolveRegistrationId(firstPlayer, registrations);
@@ -246,7 +248,7 @@ function ReportCard({
         </div>
         <div className="flex items-start justify-between gap-3">
           <dt className="text-[0.65rem] uppercase tracking-[0.18em] text-[var(--muted)]">Puntos</dt>
-          <dd className="text-right text-sm text-white">{describeScore(report.players)}</dd>
+          <dd className="text-right text-sm text-white">{describeScore(report.players)}{anarka && (report.directWtc ? " WTC" : " VP")}</dd>
         </div>
         <div className="grid gap-1">
           <dt className="text-[0.65rem] uppercase tracking-[0.18em] text-[var(--muted)]">Facciones</dt>
@@ -309,7 +311,7 @@ function ReportCard({
         </div>
         <div className="space-y-1">
           <dt className="text-xs uppercase tracking-[0.25em] text-[var(--muted)]">Puntos</dt>
-          <dd className="text-sm text-white">{describeScore(report.players)}</dd>
+          <dd className="text-sm text-white">{describeScore(report.players)}{anarka && (report.directWtc ? " WTC" : " VP")}</dd>
         </div>
         <div className="space-y-1">
           <dt className="text-xs uppercase tracking-[0.25em] text-[var(--muted)]">Trazabilidad</dt>
@@ -347,6 +349,7 @@ function ReportCard({
       )}
 
       <ReportReviewForms
+        anarka={anarka ? { directWtc: report.directWtc, firstPainted: firstPlayer?.fullyPainted, secondPainted: secondPlayer?.fullyPainted } : undefined}
         eventId={eventId}
         eventSlug={eventSlug}
         reportId={report.id}
@@ -480,6 +483,7 @@ export default async function EventCompetitiveReportsPage({
               report={report}
               showReportRound={competitiveSettings.showReportRound}
               scoringMode={competitiveSettings.scoringMode}
+              anarka={competitiveSettings.anarka}
             />
           ))}
         </section>

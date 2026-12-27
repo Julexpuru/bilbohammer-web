@@ -1,3 +1,4 @@
+import AnarkaFields from "@/components/AnarkaFields";
 import { CompetitiveReportScoringMode, EventRegistrationStatus } from "@prisma/client";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -296,12 +297,12 @@ export default async function SubmitCompetitiveReportPage({
             </div>
           </div>
 
-          <p className="rounded-2xl border border-sky-300/20 bg-sky-500/10 px-4 py-3 text-sm text-sky-100">
+          {competitiveSettings.anarka ? <AnarkaFields /> : (<p className="rounded-2xl border border-sky-300/20 bg-sky-500/10 px-4 py-3 text-sm text-sky-100">
             {scoreHelp}
-          </p>
+          </p>)}
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-2">
+            {!competitiveSettings.anarka && (<div className="space-y-2">
               <label className="text-xs uppercase tracking-[0.24em] text-[var(--muted)]" htmlFor="outcome">
                 Resultado
               </label>
@@ -315,7 +316,7 @@ export default async function SubmitCompetitiveReportPage({
                 <option value="DRAW">Empate</option>
                 <option value="LOSS">Derrota</option>
               </select>
-            </div>
+            </div>)}
             <div className="space-y-2">
               <label className="text-xs uppercase tracking-[0.24em] text-[var(--muted)]" htmlFor="ownScore">
                 Puntos jugador

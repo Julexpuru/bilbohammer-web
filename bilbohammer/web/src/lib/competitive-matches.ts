@@ -26,6 +26,7 @@ import {
 type CompetitiveDb = PrismaClient;
 
 export type CompetitivePlayerInput = {
+  fullyPainted?: boolean;
   userId?: number | null;
   displayName?: string | null;
   factionLabel: string;
@@ -34,6 +35,7 @@ export type CompetitivePlayerInput = {
 };
 
 export type CreateCompetitiveMatchReportInput = {
+  directWtc?: boolean;
   eventId?: string | null;
   gameId?: string | null;
   kind?: CompetitiveMatchKind;
@@ -48,6 +50,7 @@ export type CreateCompetitiveMatchReportInput = {
 };
 
 export type UpdateCompetitiveMatchReportInput = {
+  directWtc?: boolean;
   kind: CompetitiveMatchKind;
   playedAt: Date;
   roundNumber?: number | null;
@@ -66,6 +69,7 @@ type MatchWithPlayers = Prisma.CompetitiveMatchGetPayload<{
 type CompetitiveReadDb = PrismaClient | Prisma.TransactionClient;
 
 export type CompetitiveEventSettingsData = {
+  anarka: boolean;
   eventId: string;
   paladinFormula: string;
   showReportRound: boolean;
@@ -99,6 +103,7 @@ export type LeagueStandingRow = {
   userId: number | null;
   displayName: string;
   leaguePoints: number;
+  paintedGames: number;
   played: number;
   won: number;
   drawn: number;
@@ -191,6 +196,7 @@ function normalizePlayers(players: CompetitivePlayerInput[]) {
       factionLabel: canonicalFactionLabel(factionLabel),
       outcome: player.outcome,
       score: player.score,
+      fullyPainted: player.fullyPainted ?? false,
     };
   });
 }
@@ -246,6 +252,38 @@ function assertDistinctTwoPlayers(players: { userId: number | null; displayName:
   }
 }
 
+export function anarkaPoints(score: number, rival: number, directWtc: boolean) {
+  if (directWtc) {
+    if (score + rival !== 20) throw new Error("Los puntos WTC deben sumar 20.");
+    return score;
+  }
+  const difference = score - rival;
+  if (Math.abs(difference) <= 5) return 10;
+  const bonus = Math.min(10, Math.floor((Math.abs(difference) - 1) / 5));
+  return 10 + Math.sign(difference) * bonus;
+}
+
+export function anarkaOutcome(points: number): CompetitiveMatchOutcome {
+  return points === 10 ? "DRAW" : points > 10 ? "WIN" : "LOSS";
+}
+
+export function applyAnarkaResult(players: { score: number; outcome: CompetitiveMatchOutcome }[], directWtc: boolean) {
+  if (players.length !== 2) throw new Error("Anarka requiere dos jugadores.");
+  const points = anarkaPoints(players[0].score, players[1].score, directWtc);
+  players[0].outcome = anarkaOutcome(points);
+  players[1].outcome = anarkaOutcome(20 - points);
+}
+
+function validateReportScores(
+  players: { score: number; outcome: CompetitiveMatchOutcome }[],
+  settings: CompetitiveEventSettingsData | null,
+  directWtc = false,
+) {
+  validateScoresForMode(players, settings?.scoringMode ?? CompetitiveReportScoringMode.INDIVIDUAL_0_100);
+  if (settings?.anarka) applyAnarkaResult(players, directWtc);
+  else if (directWtc) throw new Error("Este evento no admite el selector WTC.");
+}
+
 function validateScoresForMode(players: { score: number }[], mode: CompetitiveReportScoringMode) {
   if (mode === CompetitiveReportScoringMode.SUM_20) {
     const total = players.reduce((sum, player) => sum + player.score, 0);
@@ -277,24 +315,19 @@ export async function getCompetitiveEventSettings(
   eventId: string,
   db: CompetitiveReadDb = prisma,
 ): Promise<CompetitiveEventSettingsData> {
-  const settings = await db.competitiveEventSettings.findUnique({
-    where: { eventId },
-    select: {
-      eventId: true,
-      paladinFormula: true,
-      showReportRound: true,
-      scoringMode: true,
-      minimumPrizeGames: true,
-      updatedById: true,
-      updatedAt: true,
-    },
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+    select: { format: true, competitiveSettings: true },
   });
+  const settings = event?.competitiveSettings;
+  const anarka = event?.format === "AOS_ANARKA_26_27";
 
   return {
     eventId,
     paladinFormula: settings?.paladinFormula ?? DEFAULT_PALADIN_FORMULA,
     showReportRound: settings?.showReportRound ?? true,
-    scoringMode: settings?.scoringMode ?? CompetitiveReportScoringMode.INDIVIDUAL_0_100,
+    anarka,
+    scoringMode: anarka ? CompetitiveReportScoringMode.INDIVIDUAL_0_100 : settings?.scoringMode ?? CompetitiveReportScoringMode.INDIVIDUAL_0_100,
     minimumPrizeGames: settings?.minimumPrizeGames ?? 0,
     updatedById: settings?.updatedById ?? null,
     updatedAt: settings?.updatedAt ?? null,
@@ -417,6 +450,7 @@ function serializeMatchForAudit(match: AuditedMatch) {
     kind: match.kind,
     status: match.status,
     playedAt: match.playedAt.toISOString(),
+    directWtc: match.directWtc,
     roundNumber: match.roundNumber,
     notes: match.notes,
     voidedById: match.voidedById,
@@ -429,6 +463,7 @@ function serializeMatchForAudit(match: AuditedMatch) {
       factionLabel: player.factionLabel,
       outcome: player.outcome,
       score: player.score,
+      fullyPainted: player.fullyPainted ?? false,
     })),
   };
 }
@@ -465,7 +500,7 @@ export async function createCompetitiveMatchReport(
   assertDistinctTwoPlayers(players);
   validateOutcomeConsistency(players);
   const settings = input.eventId ? await getCompetitiveEventSettings(input.eventId, db) : null;
-  validateScoresForMode(players, settings?.scoringMode ?? CompetitiveReportScoringMode.INDIVIDUAL_0_100);
+  validateReportScores(players, settings, input.directWtc);
   await assertReportRateLimit(input, db);
 
   const createReport = (client: CompetitiveReadDb) => client.competitiveMatchReport.create({
@@ -474,6 +509,7 @@ export async function createCompetitiveMatchReport(
       gameId: input.gameId ?? null,
       kind,
       playedAt: input.playedAt,
+      directWtc: input.directWtc ?? false,
       roundNumber: settings?.showReportRound === false ? null : input.roundNumber ?? null,
       channel: input.channel ?? CompetitiveMatchReportChannel.WEB,
       submittedById: input.submittedById ?? null,
@@ -548,7 +584,7 @@ export async function updatePendingCompetitiveMatchReport(
       throw new Error("Solo se pueden corregir reportes pendientes.");
     }
     const settings = report.eventId ? await getCompetitiveEventSettings(report.eventId, tx) : null;
-    validateScoresForMode(players, settings?.scoringMode ?? CompetitiveReportScoringMode.INDIVIDUAL_0_100);
+    validateReportScores(players, settings, input.directWtc);
 
     await tx.competitiveMatchReportPlayer.deleteMany({ where: { reportId: report.id } });
 
@@ -557,6 +593,7 @@ export async function updatePendingCompetitiveMatchReport(
       data: {
         kind: input.kind,
         playedAt: input.playedAt,
+        directWtc: input.directWtc ?? false,
         roundNumber: settings?.showReportRound === false ? null : input.roundNumber ?? null,
         notes: normalizeNullableString(input.notes),
         players: {
@@ -586,7 +623,7 @@ async function approveCompetitiveReportInTransaction(
     }
     assertDistinctTwoPlayers(report.players);
     const settings = report.eventId ? await getCompetitiveEventSettings(report.eventId, tx) : null;
-    validateScoresForMode(report.players, settings?.scoringMode ?? CompetitiveReportScoringMode.INDIVIDUAL_0_100);
+    validateReportScores(report.players, settings, report.directWtc);
     if (report.kind === CompetitiveMatchKind.LEAGUE) {
       const duplicate = await findExistingLeagueMatchForPlayers(report.eventId, report.players, tx);
       if (duplicate) {
@@ -602,6 +639,7 @@ async function approveCompetitiveReportInTransaction(
         gameId: report.gameId,
         kind: report.kind,
         playedAt: report.playedAt,
+        directWtc: report.directWtc,
         roundNumber: report.roundNumber,
         sourceReportId: report.id,
         notes: report.notes,
@@ -616,6 +654,7 @@ async function approveCompetitiveReportInTransaction(
             factionLabel: player.factionLabel,
             outcome: player.outcome,
             score: player.score,
+            fullyPainted: player.fullyPainted,
           })),
         },
       },
@@ -718,6 +757,8 @@ export async function updateApprovedCompetitiveMatch(
       }
     }
 
+    const settings = match.eventId ? await getCompetitiveEventSettings(match.eventId, tx) : null;
+    if (settings?.anarka || input.directWtc) validateReportScores(players, settings, input.directWtc);
     const previousData = serializeMatchForAudit(match);
     await tx.competitiveMatchPlayer.deleteMany({ where: { matchId: match.id } });
 
@@ -726,6 +767,7 @@ export async function updateApprovedCompetitiveMatch(
       data: {
         kind: input.kind,
         playedAt: input.playedAt,
+        directWtc: input.directWtc ?? false,
         roundNumber: input.roundNumber ?? null,
         notes: normalizeNullableString(input.notes),
         players: { create: players },
@@ -795,26 +837,30 @@ export async function voidApprovedCompetitiveMatch(
 }
 
 export async function listPendingCompetitiveMatchReports(eventId?: string, db: CompetitiveDb = prisma) {
-  return db.competitiveMatchReport.findMany({
+  const reports = await db.competitiveMatchReport.findMany({
     where: {
       status: CompetitiveMatchReportStatus.PENDING,
       eventId: eventId ?? undefined,
     },
     include: {
       players: { orderBy: { participantOrder: "asc" } },
-      event: { select: { id: true, title: true } },
+      event: { select: { id: true, title: true, format: true } },
       game: { select: { id: true, name: true, slug: true } },
       submittedBy: { select: { id: true, name: true, nick: true, email: true } },
     },
     orderBy: { createdAt: "asc" },
   });
+  for (const report of reports) {
+    if (report.event?.format === "AOS_ANARKA_26_27") applyAnarkaResult(report.players, report.directWtc);
+  }
+  return reports;
 }
 
 export async function listApprovedCompetitiveMatches(
   filters: { eventId?: string; gameId?: string; kind?: CompetitiveMatchKind } = {},
   db: CompetitiveDb = prisma,
 ): Promise<ApprovedCompetitiveMatchRow[]> {
-  return db.competitiveMatch.findMany({
+  const matches = await db.competitiveMatch.findMany({
     where: {
       eventId: filters.eventId,
       gameId: filters.gameId,
@@ -823,18 +869,22 @@ export async function listApprovedCompetitiveMatches(
     },
     include: {
       players: { orderBy: { participantOrder: "asc" } },
-      event: { select: { id: true, title: true } },
+      event: { select: { id: true, title: true, format: true } },
       game: { select: { id: true, name: true, slug: true } },
       createdBy: { select: { id: true, name: true, nick: true, email: true } },
       validatedBy: { select: { id: true, name: true, nick: true, email: true } },
     },
     orderBy: [{ playedAt: "asc" }, { createdAt: "asc" }],
   });
+  for (const match of matches) {
+    if (match.event?.format === "AOS_ANARKA_26_27") applyAnarkaResult(match.players, match.directWtc);
+  }
+  return matches;
 }
 
 export async function listLeagueStandings(
   eventId: string,
-  options: { minimumGames?: number } = {},
+  options: { minimumGames?: number; anarka?: boolean } = {},
   db: CompetitiveDb = prisma,
 ): Promise<LeagueStandingRow[]> {
   const matches = await db.competitiveMatch.findMany({
@@ -847,17 +897,20 @@ export async function listLeagueStandings(
     orderBy: [{ playedAt: "asc" }, { createdAt: "asc" }],
   });
 
-  return calculateLeagueStandings(matches, options.minimumGames ?? 0);
+  return calculateLeagueStandings(matches, options.minimumGames ?? 0, options.anarka);
 }
 
 export function calculateLeagueStandings(
   matches: MatchWithPlayers[],
   minimumGames = 0,
+  anarka = false,
 ): LeagueStandingRow[] {
   const rows = new Map<string, Omit<LeagueStandingRow, "position" | "minimumGames">>();
 
   for (const match of matches) {
-    for (const player of match.players) {
+    for (const [index, player] of match.players.entries()) {
+      const points = anarka ? anarkaPoints(player.score, match.players[1 - index].score, match.directWtc) : null;
+      const outcome = points == null ? player.outcome : anarkaOutcome(points);
       const key = playerKey(player);
       const current =
         rows.get(key) ??
@@ -866,6 +919,7 @@ export function calculateLeagueStandings(
           userId: player.userId,
           displayName: player.displayName,
           leaguePoints: 0,
+          paintedGames: 0,
           played: 0,
           won: 0,
           drawn: 0,
@@ -874,12 +928,13 @@ export function calculateLeagueStandings(
         };
 
       current.displayName = player.displayName;
-      current.leaguePoints += leaguePointsForOutcome(player.outcome);
+      current.leaguePoints += points ?? leaguePointsForOutcome(outcome);
+      if (player.fullyPainted) current.paintedGames += 1;
       current.played += 1;
-      current.won += player.outcome === CompetitiveMatchOutcome.WIN ? 1 : 0;
-      current.drawn += player.outcome === CompetitiveMatchOutcome.DRAW ? 1 : 0;
-      current.lost += player.outcome === CompetitiveMatchOutcome.LOSS ? 1 : 0;
-      current.scoreTotal += player.score;
+      current.won += outcome === CompetitiveMatchOutcome.WIN ? 1 : 0;
+      current.drawn += outcome === CompetitiveMatchOutcome.DRAW ? 1 : 0;
+      current.lost += outcome === CompetitiveMatchOutcome.LOSS ? 1 : 0;
+      current.scoreTotal += points ?? player.score;
       rows.set(key, current);
     }
   }
@@ -915,6 +970,7 @@ export function includeRegisteredPlayersInLeagueStandings(
       userId: registration.userId,
       displayName: registration.playerName.trim(),
       leaguePoints: 0,
+      paintedGames: 0,
       played: 0,
       won: 0,
       drawn: 0,

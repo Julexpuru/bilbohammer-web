@@ -8,10 +8,42 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  anarkaPoints,
   calculateLeagueStandings,
   calculatePaladinStandings,
   createCompetitiveMatchReport,
 } from "@/lib/competitive-matches";
+
+describe("AoS Anarka 26/27", () => {
+  it("convierte los extremos de todos los tramos en ambos sentidos", () => {
+    const limits = [0, 6, 11, 16, 21, 26, 31, 36, 41, 46, 51, 101];
+    for (let i = 0; i <= 10; i++) {
+      for (const diff of [limits[i], limits[i + 1] - 1]) {
+        expect(anarkaPoints(100, 100 - diff, false)).toBe(10 + i);
+        expect(anarkaPoints(100 - diff, 100, false)).toBe(10 - i);
+      }
+    }
+    expect(() => anarkaPoints(15, 6, true)).toThrow("sumar 20");
+  });
+
+  it("recalcula empates, distingue VP de WTC y cuenta la pintura por jugador", () => {
+    const match = (id: string, score: number, directWtc: boolean) => {
+      const row = competitiveMatch(id, "2026-12-01", [
+        { displayName: "A", score, outcome: "WIN" },
+        { displayName: "B", score: 5, outcome: "LOSS" },
+      ]);
+      row.directWtc = directWtc;
+      row.players[0].fullyPainted = true;
+      row.players[1].fullyPainted = directWtc;
+      return row;
+    };
+    expect(calculateLeagueStandings([match("1", 15, false), match("2", 15, true), match("3", 10, false)], 0, true))
+      .toMatchObject([
+        { displayName: "A", leaguePoints: 36, won: 2, drawn: 1, paintedGames: 3 },
+        { displayName: "B", leaguePoints: 24, lost: 2, drawn: 1, paintedGames: 1 },
+      ]);
+  });
+});
 
 type LeagueMatch = Parameters<typeof calculateLeagueStandings>[0][number];
 type PlayerInput = {
@@ -39,6 +71,7 @@ function competitiveMatch(
     playedAt: date,
     roundNumber: null,
     sourceReportId: null,
+    directWtc: false,
     notes: null,
     createdById: null,
     validatedById: null,
@@ -57,10 +90,11 @@ function competitiveMatch(
       factionLabel: player.factionLabel ?? `Facción ${index + 1}`,
       outcome: player.outcome,
       score: player.score,
+      fullyPainted: false,
       createdAt: date,
       updatedAt: date,
     })),
-  } as LeagueMatch;
+  };
 }
 
 describe("registro y aprobación de partidas", () => {
@@ -72,7 +106,7 @@ describe("registro y aprobación de partidas", () => {
     const storedPlayers = players.map((player, index) => ({ ...player, participantOrder: index + 1 }));
     const report = { id: "report", eventId: "event", gameId: null, kind: CompetitiveMatchKind.LEAGUE, status: CompetitiveMatchReportStatus.PENDING, submittedById: 1, playedAt: new Date(), roundNumber: null, notes: null, players: storedPlayers };
     const tx = {
-      competitiveEventSettings: { findUnique: vi.fn().mockResolvedValue(null) },
+      event: { findUnique: vi.fn().mockResolvedValue(null) },
       competitiveMatchReport: { create: vi.fn().mockResolvedValue(report), findUnique: vi.fn().mockResolvedValue(report), update: vi.fn().mockResolvedValue({}), findUniqueOrThrow: vi.fn().mockResolvedValue({ ...report, status: CompetitiveMatchReportStatus.APPROVED }) },
       competitiveMatch: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn().mockResolvedValue({ id: "match" }) },
     };

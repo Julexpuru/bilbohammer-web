@@ -80,7 +80,7 @@ export default async function CompetitiveReportOptionsPage({ params }: { params:
           </span>
         </label>
 
-        <div className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-4">
+        {settings.anarka ? <p>AoS Anarka admite VP de 0 a 100 y marcadores WTC que sumen 20.</p> : (<div className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-4">
           <label htmlFor="scoringMode" className="block font-semibold text-white">
             Tipo de puntuación
           </label>
@@ -97,7 +97,7 @@ export default async function CompetitiveReportOptionsPage({ params }: { params:
             Esta opción es vinculante al enviar, corregir y aprobar reportes. Si un reporte importado no cumple la regla,
             deberá corregirse o rechazarse antes de aprobarlo.
           </p>
-        </div>
+        </div>)}
 
         <div className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-4">
           <label htmlFor="minimumPrizeGames" className="block font-semibold text-white">

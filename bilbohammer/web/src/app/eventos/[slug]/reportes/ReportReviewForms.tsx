@@ -1,5 +1,6 @@
 "use client";
 
+import AnarkaFields from "@/components/AnarkaFields";
 import { useState, useTransition } from "react";
 
 import {
@@ -15,6 +16,7 @@ type RegistrationOption = {
 };
 
 type Props = {
+  anarka?: { directWtc: boolean; firstPainted: boolean; secondPainted: boolean };
   eventId: string;
   eventSlug: string;
   reportId: string;
@@ -60,6 +62,7 @@ function PendingLabel({ pending, children }: { pending: boolean; children: strin
 }
 
 export default function ReportReviewForms({
+  anarka,
   eventId,
   eventSlug,
   reportId,
@@ -107,7 +110,7 @@ export default function ReportReviewForms({
         <form
           key={JSON.stringify([
             reportId, kind, playedAt, roundNumber, notes, firstRegistrationId, secondRegistrationId,
-            firstFaction, secondFaction, firstScore, secondScore, firstOutcome,
+            firstFaction, secondFaction, firstScore, secondScore, firstOutcome, anarka,
           ])}
           autoComplete="off"
           action={(formData) => runAction(formData, updateCompetitiveReportAction, setUpdateState, startUpdateTransition)}
@@ -195,7 +198,7 @@ export default function ReportReviewForms({
                 className="w-full rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/30"
                 placeholder="Puntos"
               />
-              <select
+              {!anarka && (<select
                 name="firstOutcome"
                 defaultValue={firstOutcome}
                 className="w-full rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/30"
@@ -203,7 +206,7 @@ export default function ReportReviewForms({
                 <option value="WIN">Victoria</option>
                 <option value="DRAW">Empate</option>
                 <option value="LOSS">Derrota</option>
-              </select>
+              </select>)}
             </div>
 
             <div className="space-y-3 rounded-2xl border border-white/10 p-3">
@@ -244,9 +247,9 @@ export default function ReportReviewForms({
             </div>
           </div>
 
-          <p className="rounded-2xl border border-sky-300/20 bg-sky-500/10 px-4 py-3 text-sm text-sky-100">
+          {anarka ? <AnarkaFields {...anarka} /> : (<p className="rounded-2xl border border-sky-300/20 bg-sky-500/10 px-4 py-3 text-sm text-sky-100">
             {scoreHelp}
-          </p>
+          </p>)}
 
           <div className="space-y-2">
             <label htmlFor={`notes-${reportId}`} className="text-xs uppercase tracking-[0.22em] text-[var(--muted)]">

@@ -188,7 +188,7 @@ function playerMatchesHref(baseHref: string, displayName: string) {
   return `${baseHref}?${params.toString()}`;
 }
 
-function toMatchRow(match: ApprovedCompetitiveMatchRow, baseHref: string): CompetitiveTableRow {
+function toMatchRow(match: ApprovedCompetitiveMatchRow, baseHref: string, anarka: boolean): CompetitiveTableRow {
   const [first, second] = match.players;
   const firstName = displayPlayer(first);
   const secondName = displayPlayer(second);
@@ -201,7 +201,7 @@ function toMatchRow(match: ApprovedCompetitiveMatchRow, baseHref: string): Compe
     player: firstName ? { label: firstName, href: playerMatchesHref(baseHref, firstName) } : "",
     playerFaction: first?.factionLabel ?? null,
     result: displayOutcome(match),
-    score: first && second ? `${first.score} - ${second.score}` : first ? String(first.score) : null,
+    score: first && second ? `${first.score} - ${second.score}${anarka ? (match.directWtc ? " WTC" : " VP") : ""}` : first ? String(first.score) : null,
     opponent: secondName ? { label: secondName, href: playerMatchesHref(baseHref, secondName) } : "",
     opponentFaction: second?.factionLabel ?? null,
     validatedBy: displayUser(match.validatedBy),
@@ -345,7 +345,7 @@ export default async function EventCompetitiveSheetsPage({
 
   const competitiveSettings = await getCompetitiveEventSettings(event.id);
   const [calculatedLeagueRows, calculatedPaladinRows, matches] = await Promise.all([
-    listLeagueStandings(event.id, { minimumGames: competitiveSettings.minimumPrizeGames }),
+    listLeagueStandings(event.id, { minimumGames: competitiveSettings.minimumPrizeGames, anarka: competitiveSettings.anarka }),
     hasPaladin ? listPaladinStandings({ eventId: event.id }) : Promise.resolve([]),
     listApprovedCompetitiveMatches({ eventId: event.id }),
   ]);
@@ -362,15 +362,20 @@ export default async function EventCompetitiveSheetsPage({
   const sheet = requestedSheet === "paladin" && !hasPaladin ? "liga" : requestedSheet;
   const showPaladinCalculation = canManage && sheet === "paladin" && searchParams?.calculo === "paladin";
   const baseHref = `/eventos/${eventSlug}/competitivo`;
-  const activeLeagueColumns =
-    competitiveSettings.minimumPrizeGames > 0
-      ? leagueColumns
-      : leagueColumns.filter((column) => column.id !== "minimumGames");
+  const activeLeagueColumns = leagueColumns
+    .filter((column) => competitiveSettings.minimumPrizeGames > 0 || column.id !== "minimumGames")
+    .map((column) => {
+      if (!competitiveSettings.anarka) return column;
+      if (column.id === "leaguePoints") return { ...column, label: "Pts WTC", help: "Suma de puntos por diferencial WTC." };
+      if (column.id === "scoreTotal") return { ...column, id: "paintedGames", label: "Todo pintado", help: "Partidas de liga con todo el ejército pintado." };
+      return column;
+    });
   const leagueTableRows: CompetitiveTableRow[] = leagueRows.map((row) => ({
     id: row.playerKey,
     position: row.position,
     displayName: { label: row.displayName, href: playerMatchesHref(baseHref, row.displayName) },
     leaguePoints: row.leaguePoints,
+    paintedGames: row.paintedGames,
     played: row.played,
     won: row.won,
     drawn: row.drawn,
@@ -394,7 +399,7 @@ export default async function EventCompetitiveSheetsPage({
     adjustedElo: formatNumber(row.adjustedElo),
   }));
   const filteredMatches = filterMatches(matches, searchParams);
-  const matchTableRows = filteredMatches.map((match) => toMatchRow(match, baseHref));
+  const matchTableRows = filteredMatches.map((match) => toMatchRow(match, baseHref, competitiveSettings.anarka));
   const uniquePlayers = hasPaladin ? paladinRows.length : leagueRows.length;
   const leagueLeader = leagueRows[0]?.displayName ?? "-";
   const paladinLeader = paladinRows[0]?.displayName ?? "-";
@@ -538,6 +543,13 @@ export default async function EventCompetitiveSheetsPage({
               Limpiar
             </Link>
           </form>
+        )}
+        {sheet === "liga" && competitiveSettings.anarka && (
+          <p className="mb-4 text-sm text-sky-100">
+            AoS Anarka 26/27 · La clasificación suma puntos WTC por diferencial. Hasta 5 VP de diferencia se reparte
+            10–10, de 6 a 10 se reparte 11–9 y cada tramo de 5 VP añade un punto al ganador y resta uno al rival,
+            hasta 20–0 desde 51 VP. La pintura se cuenta por separado.
+          </p>
         )}
         {sheet === "liga" && (
           <CompetitiveDataTable

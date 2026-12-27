@@ -6,6 +6,11 @@ describe("formatos de evento", () => {
     expect(getEventFormats("SOCIAL", null)).toEqual([{ value: "GENERAL", label: "General" }]);
     expect(isEventFormatValid("GENERAL", "TOURNAMENT", "w40k")).toBe(true);
   });
+  it("ofrece AoS Anarka 26/27 solo en ligas de AoS", () => {
+    expect(isEventFormatValid("AOS_ANARKA_26_27", "LEAGUE", "AOS")).toBe(true);
+    expect(isEventFormatValid("AOS_ANARKA_26_27", "LEAGUE", "w40k")).toBe(false);
+    expect(isEventFormatValid("AOS_ANARKA_26_27", "TOURNAMENT", "aos")).toBe(false);
+  });
   it("limita Liga Paladín a ligas de 40K", () => {
     expect(isEventFormatValid("PALADIN", "LEAGUE", "W40K")).toBe(true);
     expect(isEventFormatValid("PALADIN", "LEAGUE", "aos")).toBe(false);

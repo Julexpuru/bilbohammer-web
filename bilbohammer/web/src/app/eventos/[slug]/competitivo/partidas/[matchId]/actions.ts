@@ -124,6 +124,7 @@ export async function updateApprovedCompetitiveMatchAction(formData: FormData) {
       playedAt,
       roundNumber: readInteger(formData, "roundNumber"),
       notes: readString(formData, "notes").slice(0, 1000),
+      directWtc: formData.get("scoreFormat") === "wtc",
       reason: readString(formData, "reason").slice(0, 1000),
       players: [
         {
@@ -132,6 +133,7 @@ export async function updateApprovedCompetitiveMatchAction(formData: FormData) {
           factionLabel: firstFaction,
           outcome: firstOutcome,
           score: firstScore,
+          fullyPainted: formData.has("firstPainted"),
         },
         {
           userId: secondRegistration.userId,
@@ -139,6 +141,7 @@ export async function updateApprovedCompetitiveMatchAction(formData: FormData) {
           factionLabel: secondFaction,
           outcome: opposingOutcome(firstOutcome),
           score: secondScore,
+          fullyPainted: formData.has("secondPainted"),
         },
       ],
     });

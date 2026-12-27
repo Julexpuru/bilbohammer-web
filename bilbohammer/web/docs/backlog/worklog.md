@@ -2,6 +2,10 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2026-12-27
+
+- BH-029 · Variante AoS Anarka 26/27 con diferencial WTC, pintura por jugador y migración del histórico del evento.
+
 ## 2026-12-23
 
 - BH-024. Consulta, corrección y eliminación de reportes narrativos desde el historial, con recálculo de consecuencias y comprobación de versiones.

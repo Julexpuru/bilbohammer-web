@@ -165,6 +165,7 @@ export async function submitCompetitiveReportAction(formData: FormData) {
         factionLabel: ownFaction,
         outcome,
         score: ownScore,
+        fullyPainted: formData.has("firstPainted"),
       },
       {
         userId: opponentRegistration.userId,
@@ -172,6 +173,7 @@ export async function submitCompetitiveReportAction(formData: FormData) {
         factionLabel: opponentFaction,
         outcome: opposingOutcome(outcome),
         score: opponentScore,
+        fullyPainted: formData.has("secondPainted"),
       },
     ];
 
@@ -194,6 +196,7 @@ export async function submitCompetitiveReportAction(formData: FormData) {
       channel: CompetitiveMatchReportChannel.WEB,
       submittedById: userId,
       notes: readString(formData, "notes").slice(0, 1000),
+      directWtc: formData.get("scoreFormat") === "wtc",
       players,
     }, prisma, autoApprove ? { autoApproveById: userId } : undefined);
 

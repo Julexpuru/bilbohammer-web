@@ -105,15 +105,14 @@ export async function GET(request: Request, { params }: RouteParams) {
   if (safeSheet === "liga") {
     const settings = await getCompetitiveEventSettings(event.id);
     const rows = includeRegisteredPlayersInLeagueStandings(
-      await listLeagueStandings(event.id, { minimumGames: settings.minimumPrizeGames }),
+      await listLeagueStandings(event.id, { minimumGames: settings.minimumPrizeGames, anarka: settings.anarka }),
       event.registrations,
       settings.minimumPrizeGames,
     );
     const includeMinimum = settings.minimumPrizeGames > 0;
     csv = toCsv(
-      includeMinimum
-        ? ["Posición", "Jugador", "Pts liga", "PJ", "G", "E", "P", "Puntos", "Mínimo"]
-        : ["Posición", "Jugador", "Pts liga", "PJ", "G", "E", "P", "Puntos"],
+      ["Posición", "Jugador", settings.anarka ? "Pts WTC" : "Pts liga", "PJ", "G", "E", "P",
+        settings.anarka ? "Todo pintado" : "Puntos", ...(includeMinimum ? ["Mínimo"] : [])],
       rows.map((row) => [
         row.position,
         row.displayName,
@@ -122,7 +121,7 @@ export async function GET(request: Request, { params }: RouteParams) {
         row.won,
         row.drawn,
         row.lost,
-        row.scoreTotal,
+        settings.anarka ? row.paintedGames : row.scoreTotal,
         ...(includeMinimum ? [row.minimumGames ? "Sí" : "No"] : []),
       ]),
     );
@@ -155,9 +154,10 @@ export async function GET(request: Request, { params }: RouteParams) {
   }
 
   if (safeSheet === "partidas") {
+    const anarka = event.format === "AOS_ANARKA_26_27";
     const matches = filterMatches(await listApprovedCompetitiveMatches({ eventId: event.id }), searchParams);
     csv = toCsv(
-      ["Fecha", "Ronda", "Tipo", "Jugador", "Facción", "Resultado", "Puntos", "Rival", "Facción rival", "Notas"],
+      ["Fecha", "Ronda", "Tipo", "Jugador", "Facción", "Resultado", "Puntos", "Rival", "Facción rival", "Notas", ...(anarka ? ["Formato", "Todo pintado", "Rival pintado"] : [])],
       matches.map((match) => {
         const [first, second] = match.players;
         return [
@@ -171,6 +171,7 @@ export async function GET(request: Request, { params }: RouteParams) {
           displayPlayer(second),
           second?.factionLabel,
           match.notes,
+          ...(anarka ? [match.directWtc ? "WTC" : "VP", first.fullyPainted ? "Sí" : "No", second.fullyPainted ? "Sí" : "No"] : []),
         ];
       }),
     );

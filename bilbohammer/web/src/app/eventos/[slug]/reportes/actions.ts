@@ -208,6 +208,7 @@ export async function updateCompetitiveReportAction(
       playedAt,
       roundNumber: readInteger(formData, "roundNumber"),
       notes: readString(formData, "notes").slice(0, 1000),
+      directWtc: formData.get("scoreFormat") === "wtc",
       players: [
         {
           userId: firstRegistration.userId,
@@ -215,6 +216,7 @@ export async function updateCompetitiveReportAction(
           factionLabel: firstFaction,
           outcome: firstOutcome,
           score: firstScore,
+          fullyPainted: formData.has("firstPainted"),
         },
         {
           userId: secondRegistration.userId,
@@ -222,6 +224,7 @@ export async function updateCompetitiveReportAction(
           factionLabel: secondFaction,
           outcome: opposingOutcome(firstOutcome),
           score: secondScore,
+          fullyPainted: formData.has("secondPainted"),
         },
       ],
     });

@@ -1161,6 +1161,7 @@ model CompetitiveMatch {
   status         CompetitiveMatchStatus @default(APPROVED)
   playedAt       DateTime
   roundNumber    Int?
+  directWtc      Boolean                @default(false)
   sourceReportId String?                @unique
   notes          String?                @db.Text
   createdById    Int?
@@ -1196,6 +1197,7 @@ model CompetitiveMatchPlayer {
   factionLabel     String
   outcome          CompetitiveMatchOutcome
   score            Int
+  fullyPainted     Boolean                 @default(false)
   createdAt        DateTime                @default(now())
 
   match CompetitiveMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
@@ -1230,6 +1232,7 @@ model CompetitiveMatchReport {
   kind                CompetitiveMatchKind          @default(CASUAL)
   playedAt            DateTime
   roundNumber         Int?
+  directWtc           Boolean                       @default(false)
   channel             CompetitiveMatchReportChannel @default(WEB)
   status              CompetitiveMatchReportStatus  @default(PENDING)
   submittedById       Int?
@@ -1264,6 +1267,7 @@ model CompetitiveMatchReportPlayer {
   factionLabel     String
   outcome          CompetitiveMatchOutcome
   score            Int
+  fullyPainted     Boolean                 @default(false)
   createdAt        DateTime                @default(now())
 
   report CompetitiveMatchReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
