@@ -75,7 +75,15 @@ export function ptgOptions(faction: string) {
   const improvements = [...traits, ...artefacts];
   return {
     spells, prayers, manifestations, improvements,
-    paths: ["Druida de Thyria", "Maestro del sacrificio", "Hijos del bosque", "Forestales", ...(book?.paths ?? [])],
+    paths: [
+      "Druida de Thyria", "Maestro del sacrificio", "Hijos del bosque", "Forestales", ...(book?.paths ?? []),
+      "Alquimista", "Leñador",
+      // Ascension y Ravaged Coast. Las bases del evento determinan las opciones disponibles.
+      "Guerrero", "Líder", "Mago", "Devoto", "Defensor", "Atacante",
+      "Pendenciero", "Gobernante", "Duelista", "Belicista", "Hechicero", "Conjurador", "Fanático",
+      "Invocador", "Coloso", "Dragón de caballería", "Guardián", "Baluarte", "Caballero", "Manada",
+      "Behemot", "Artillero",
+    ],
     url: book ? `https://wahapedia.ru/aos4/factions/${book.slug}/` : null,
   };
 }

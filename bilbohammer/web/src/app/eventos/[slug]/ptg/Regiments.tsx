@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import PathChoice from "./PathChoice";
 import { ptgOptions } from "@/lib/events/ptg-catalog";
 import { renownRank, rosterWarnings, type PtgRosterData, type PtgUnit } from "@/lib/events/ptg-roster";
 import { card, button, input, Notes, ReadNotes, removeButton } from "./RosterFields";
@@ -42,7 +43,6 @@ export default function Regiments({ roster, change, busy, editing }: {
       <label className="block text-sm"><input type="checkbox" checked={roster.initial} onChange={e => change({ initial: e.target.checked })} /> Estoy preparando el ejército inicial</label>
       <p className="text-sm text-[var(--muted)]">Puedes guardar el roster aunque queden avisos.</p>
       {rosterWarnings(roster).map(w => <p key={w} className="text-sm text-amber-200">{w}</p>)}
-      <datalist id="senderos">{options.paths.map(path => <option key={path} value={path} />)}</datalist>
     </> : !roster.units.length && <p className="text-sm text-[var(--muted)]">Aún no se han añadido unidades.</p>}
     {active.map(group => {
       const members = roster.units.filter(u => u.group === group);
@@ -67,9 +67,10 @@ export default function Regiments({ roster, change, busy, editing }: {
             {unitNotes.map(([key, label]) => <ReadNotes key={key} label={label} value={u[key]} />)}
           </div>}
           {opened === u.id && editing && <div className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">
-            {([["name", "Nombre propio"], ["warscroll", "Warscroll"], ["size", "Tamaño"], ["path", "Sendero"]] as const).map(([key, label]) =>
-              <label key={key} className="min-w-0 text-sm">{label}<input className={input} value={u[key]} list={key === "path" ? "senderos" : undefined}
+            {([["name", "Nombre propio"], ["warscroll", "Warscroll"], ["size", "Tamaño"]] as const).map(([key, label]) =>
+              <label key={key} className="min-w-0 text-sm">{label}<input className={input} value={u[key]}
                 maxLength={key === "size" ? 100 : 200} onChange={e => update(u.id, { [key]: e.target.value })} /></label>)}
+            <PathChoice label="Sendero" value={u.path} options={options.paths} onChange={path => update(u.id, { path })} />
             <label className="min-w-0 text-sm">Regimiento
               <select className={input} value={u.group} onChange={e => update(u.id, { group: e.target.value as Group })}>
                 {active.map(k => <option key={k} value={k}>{groups[k]}</option>)}

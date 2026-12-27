@@ -7,7 +7,7 @@ import { POST } from "@/app/api/gallery/route";
 import { POST as upload } from "@/app/api/gallery/upload/route";
 import { reviewBattle, savePostBattle, saveRoster } from "./actions";
 import { rosterHistory } from "./history";
-import { changeBattle } from "./report-actions";
+import { changeBattle, saveBattleLore } from "./report-actions";
 import { reportVersion } from "./report";
 
 const auth = vi.hoisted(() => vi.fn());
@@ -73,6 +73,20 @@ it.skipIf(!enabled)("organizador socio, álbum y aplicación atómica de consecu
   const match = await prisma.ptgBattle.create({ data: { eventId, playerRegistrationId: a.id, rivalRegistrationId: b.id,
     battlePlan: title, playedAt: new Date(), submittedById: users[0].id, outcome: "DRAW", data: {} } });
   const battleId = match.id;
+  const lore = (notes: string, original = "") => saveBattleLore(form({ battleId, notes, original, outcome: "MAJOR_WIN" }));
+  await prisma.eventRegistration.create({ data: { eventId, playerName: "Tercero", userId: users[2].id } });
+  auth.mockResolvedValue(outsider);
+  expect((await lore("No autorizado")).error).toBeTruthy();
+  const writer = await prisma.user.create({ data: { email: title + "-writer@example.test" } });
+  await prisma.eventRegistration.update({ where: { id: b.id }, data: { userId: writer.id } });
+  auth.mockResolvedValue({ user: { id: writer.id, roles: ["SOCIO"] } });
+  expect((await lore("Historia".repeat(500))).error).toBe("");
+  expect((await lore("Versión desfasada")).error).toContain("recarga");
+  auth.mockResolvedValue(member);
+  expect((await lore("Segunda versión", "Historia".repeat(500))).error).toBe("");
+  expect(await prisma.ptgBattle.findUnique({ where: { id: battleId } })).toMatchObject({
+    data: { notes: "Segunda versión" }, outcome: "DRAW", createdAt: match.createdAt, status: "PENDING",
+  });
   const submit = (registrationId: string, cost: number, revision = "", bonus = 0) => savePostBattle(form({
     registrationId, battleId, action: "confirm", revision,
     data: JSON.stringify({ manual: 100, cost, expansion: "unit", units: [{ ...unit, condition: "destroyed", injuries: 2, bonus }] }),
@@ -81,7 +95,8 @@ it.skipIf(!enabled)("organizador socio, álbum y aplicación atómica de consecu
   const first = await submit(a.id, 30), second = await submit(b.id, 120);
   expect(first).toMatchObject({ applied: false });
   expect((await rosterHistory(eventId, a.id)).posts).toHaveLength(0);
-  expect(await approve()).toHaveProperty("error");
+  expect((await approve())?.error).toContain("b · Saldo de gloria negativo");
+  expect((await approve())?.error).toContain("Faltan 20 PG");
   expect((await read()).revision).toBe("0");
   if (!("revision" in second && "revision" in first)) throw Error("Falta revisión");
   await submit(b.id, 50, second.revision);

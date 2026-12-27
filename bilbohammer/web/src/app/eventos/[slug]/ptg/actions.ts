@@ -61,11 +61,17 @@ export async function saveRoster(form: FormData) {
 
 export async function submitBattle(form: FormData) {
   const eventId = str(form, "eventId");
-  const { userId, canManage, event } = await ptgAccess(eventId);
-  const { playerId, rivalId, battlePlan, playedAt, outcome, notes, points } = parseReport(form);
+  const access = await ptgAccess(eventId).catch(() => null);
+  if (!access) return { error: "No se pudo verificar tu inscripción. Comprueba tu sesión y el evento." };
+  const { userId, canManage, event } = access;
+  let report;
+  try { report = parseReport(form); }
+  catch (error) { return { error: error instanceof Error ? error.message : "Revisa los datos de la partida." }; }
+  const { playerId, rivalId, battlePlan, playedAt, outcome, notes, points } = report;
   const registrations = await prisma.eventRegistration.findMany({ where: { eventId, id: { in: [playerId, rivalId] }, status: { not: "CANCELLED" } }, select: { id: true, userId: true } });
   const player = registrations.find((r) => r.id === playerId), rival = registrations.find((r) => r.id === rivalId);
-  if (!player || !rival || (!canManage && player.userId !== userId)) throw new Error("Participantes no válidos.");
+  if (!player || !rival) return { error: `El jugador ${!player ? 1 : 2} no tiene una inscripción activa en este evento.` };
+  if (!canManage && player.userId !== userId) return { error: "Debes figurar como primer jugador para registrar tu partida." };
   const autoApprove = canManage && player.userId !== userId && rival.userId !== userId;
   const battle = await prisma.ptgBattle.create({ data: { eventId, playerRegistrationId: playerId, rivalRegistrationId: rivalId, battlePlan, playedAt, outcome, data: { playerPoints: points[0], rivalPoints: points[1], notes }, submittedById: userId, status: autoApprove ? "APPROVED" : "PENDING", reviewedById: autoApprove ? userId : null, reviewedAt: autoApprove ? new Date() : null } });
   if (!autoApprove) {
@@ -80,10 +86,13 @@ export async function submitBattle(form: FormData) {
 export async function reviewBattle(form: FormData) {
   const eventId = str(form, "eventId"), id = str(form, "battleId"), decision = str(form, "decision"), reason = str(form, "reason");
   const { userId, canManage, event } = await ptgAccess(eventId);
-  if (!canManage || !["APPROVED", "REJECTED"].includes(decision) || reason.length > 3000) throw new Error("No autorizado o decisión no válida.");
+  if (!canManage) return { error: "Solo la organización puede revisar partidas." };
+  if (!["APPROVED", "REJECTED"].includes(decision)) return { error: "Selecciona Aprobar o Rechazar." };
+  if (reason.length > 3000) return { error: "El motivo del rechazo supera los 3000 caracteres." };
   try {
     await prisma.$transaction(async tx => {
-      const match = await tx.ptgBattle.findFirst({ where: { id, eventId, status: "PENDING" } });
+      const player = { select: { playerName: true, user: { select: { nick: true } } } };
+      const match = await tx.ptgBattle.findFirst({ where: { id, eventId, status: "PENDING" }, include: { player, rival: player } });
       if (!match) throw new ReviewError("La partida ya no está pendiente.");
       const ids = [match.playerRegistrationId, match.rivalRegistrationId].sort();
       for (const registrationId of ids) {
@@ -101,7 +110,10 @@ export async function reviewBattle(form: FormData) {
           const error = await applySequence(tx, eventId, row.registrationId, {
             ...battleTime(current), plan: current.battlePlan, data, totals,
           });
-          if (error) throw new ReviewError((row.registrationId === match.playerRegistrationId ? "Primer jugador. " : "Segundo jugador. ") + error);
+          if (error) {
+            const participant = row.registrationId === match.playerRegistrationId ? match.player : match.rival;
+            throw new ReviewError((participant.user?.nick?.trim() || participant.playerName) + " · " + error);
+          }
         }
       }
       const result = await tx.ptgBattle.updateMany({ where: { id, eventId, status: "PENDING" }, data: { status: decision, reviewedById: userId, reviewedAt: new Date(), rejectionReason: decision === "REJECTED" ? reason || null : null } });
@@ -133,7 +145,20 @@ export async function savePostBattle(form: FormData) {
   try { raw = JSON.parse(str(form, "data")); }
   catch { return { error: "No se pudo leer la secuencia." }; }
   const parsed = aftermathSchema.safeParse(raw);
-  if (!parsed.success) return { error: "Revisa los números enteros, tiradas y longitud de los textos de la secuencia." };
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const labels: Record<string, string> = {
+      manual: "Gloria en mesa", bonus: "Bonificación", opponentPoints: "Puntos del rival", refund: "Reintegro",
+      cost: "Coste en PG", favoured: "D6 de laureados", survival: "Supervivencia", injuries: "Heridas",
+      rest: "Descanso", roll: "D6 del ritual", advancement: "Sendero o habilidad", rewards: "Recompensas",
+      glory: "Gloria", management: "Gestión", renown: "Renombre", pathChange: "Cambio de sendero",
+    };
+    const field = String(issue.path.at(-1));
+    const location = issue.path.length > 1 ? (issue.path[0] === "units" ? "Unidad " : "Ritual ") + (Number(issue.path[1]) + 1) + " · " : "";
+    const reason = issue.code === "too_big" && issue.type === "string" ? `Máximo de ${issue.maximum} caracteres.`
+      : issue.code === "too_big" ? `El máximo es ${issue.maximum}.` : "Comprueba el valor. Los números deben ser enteros y no negativos.";
+    return { error: location + (labels[field] ?? field) + ". " + reason };
+  }
   const data = parsed.data;
   const conflict = "La secuencia ha cambiado. Recarga antes de guardar de nuevo.";
   try {

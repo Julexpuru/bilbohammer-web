@@ -1,4 +1,4 @@
-import { timeline } from "@/lib/events/ptg-progress";
+import { timeline, uploadTime } from "@/lib/events/ptg-progress";
 import Link from "next/link";
 import { conditions, expansions, gloryHistory, unitResult, type Aftermath, type PostEntry, type LegacyEntry } from "@/lib/events/ptg-aftermath";
 
@@ -52,6 +52,7 @@ export default function GloryHistory({ entries, posts, slug, registrationId, can
       const { totals, plan, date, data, battleId } = post;
       return <details className="space-y-2 rounded-xl border border-white/10 p-3" key={key}>
         <summary className="cursor-pointer">{date} · {plan} · {totals ? movement : "Borrador sin contabilizar"}</summary>
+        <p className="text-sm">Registrada el {uploadTime(post.createdAt)} (Madrid)</p>
         {totals && <p>Ganados {totals.earned} · Recuperados {totals.refund} · Gastados {totals.spent}</p>}
         <SequenceDetails data={data} />
         {canEdit && <Link className="block text-sm underline" href={`/eventos/${slug}/ptg/partidas/${battleId}/${registrationId}`}>Editar consecuencias de la partida</Link>}

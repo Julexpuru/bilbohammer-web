@@ -24,8 +24,12 @@ export default function RegisterBattleButton({ eventId, slug, participants, curr
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (event) => {
         event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); setBusy(true); setError("");
         if (data.get("playerId") === data.get("rivalId")) { setError("Selecciona dos jugadores diferentes."); setBusy(false); return; }
-        try { await submitBattle(data); form.reset(); setPlayerId(own?.id ?? ""); dialog.current?.close(); router.push(`/eventos/${slug}?tab=partidas#historial-partidas`); router.refresh(); }
-        catch (err) { setError(err instanceof Error ? err.message : "No se pudo registrar la partida."); }
+        try {
+          const result = await submitBattle(data);
+          if (result?.error) return setError(result.error);
+          form.reset(); setPlayerId(own?.id ?? ""); dialog.current?.close(); router.push(`/eventos/${slug}?tab=partidas#historial-partidas`); router.refresh();
+        }
+        catch { setError("No se pudo registrar la partida. Comprueba tu conexión y revisa el historial antes de repetir el envío."); }
         finally { setBusy(false); }
       }}>
         <input type="hidden" name="eventId" value={eventId} /><input type="hidden" name="slug" value={slug} />
@@ -37,7 +41,7 @@ export default function RegisterBattleButton({ eventId, slug, participants, curr
         <label className="text-sm">Resultado del jugador<select name="outcome" className={field}>{outcomes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label className="text-sm">Puntos del ejército del jugador<input className={field} type="number" min="0" max="100000" name="playerPoints" /></label>
         <label className="text-sm">Puntos del ejército rival<input className={field} type="number" min="0" max="100000" name="rivalPoints" /></label>
-        <label className="text-sm">Notas<textarea className={field} name="notes" maxLength={3000} /></label>
+        <label className="text-sm">Descripción y relato<textarea className={field} name="notes" maxLength={30000} /></label>
         <button disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{busy ? "Guardando…" : "Registrar partida"}</button>
       </form>
     </dialog>

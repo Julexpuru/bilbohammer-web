@@ -4,6 +4,8 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-27
 
+- BH-024 · Validaciones de consecuencias por unidad, desglose de saldos, hora de alta, senderos personalizados y edición compartida del relato de partida.
+
 - BH-029 · Variante AoS Anarka 26/27 con diferencial WTC, pintura por jugador y migración del histórico del evento.
 
 ## 2026-12-23

@@ -58,7 +58,7 @@ export default function ReportControls(p: Props) {
       <label className="sm:col-span-2">Resultado del jugador 1<select className={field} name="outcome" defaultValue={p.outcome}>
         {outcomes.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
       </select></label>
-      <label className="sm:col-span-2">Notas<textarea className={field} name="notes" maxLength={3000} defaultValue={p.notes ?? ""} /></label>
+      <label className="sm:col-span-2">Descripción y relato<textarea className={field} name="notes" maxLength={30000} defaultValue={p.notes ?? ""} /></label>
     </div>}
     <p className="text-xs text-slate-300">Si está aprobada, se recalcularán los puntos, el progreso y las rutas disponibles. Las posiciones de los generales se mantienen.</p>
     {error && <p role="alert" className="text-red-300">{error}</p>}

@@ -1,12 +1,13 @@
 "use client";
 
 import Wounds from "./Wounds";
+import PathChoice from "../PathChoice";
 import { Dice } from "./Dice";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ptgOptions, wildsUrl } from "@/lib/events/ptg-catalog";
 import { planIndex as findPlanIndex } from "@/lib/events/ptg-map";
-import { calculateGlory, checkSequence, conditions, expansions, netGlory, unitResult, type Aftermath, type UnitRecord } from "@/lib/events/ptg-aftermath";
+import { calculateGlory, checkSequence, conditions, expansions, laureates, netGlory, unitResult, type Aftermath, type UnitRecord } from "@/lib/events/ptg-aftermath";
 import { savePostBattle } from "../actions";
 import { button, card, input, Sections } from "../RosterFields";
 
@@ -38,11 +39,16 @@ type Props = {
 export default function AftermathEditor(props: Props) {
   const { eventId, battleId, registrationId, status, points, victory } = props;
   const [data, setData] = useState(props.initial);
+  const favoured = laureates(data);
   const [confirmed, setConfirmed] = useState(props.confirmed);
   const [revision, setRevision] = useState(props.revision);
   const [step, select] = useState<typeof steps[number]>(steps[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) alert.current?.scrollIntoView({ block: "center" });
+  }, [error]);
   const [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
@@ -67,7 +73,7 @@ export default function AftermathEditor(props: Props) {
     change({ units: data.units.map(v => v.id === u.id ? { ...u, ...patch } : v) });
   const notes = (key: "rewards" | "glory" | "renown" | "management" | "injuries", label: string) =>
     <label className="block text-sm">{label}<textarea className={input} rows={3} maxLength={5000} value={data[key]} onChange={e => change({ [key]: e.target.value })} /></label>;
-  const choice = (key: "promotion" | "replacement" | "pathChange" | "enhancements" | "purchase" | "choice", label: string, values: string[]) =>
+  const choice = (key: "promotion" | "replacement" | "enhancements" | "purchase" | "choice", label: string, values: string[]) =>
     <label className="block text-sm">{label}
       <input className={input} maxLength={200} value={data[key]} list={key} onChange={e => change({ [key]: e.target.value })} />
       <datalist id={key}>{values.map((v, i) => <option key={i} value={v} />)}</datalist>
@@ -77,7 +83,11 @@ export default function AftermathEditor(props: Props) {
     setError(""); setNotice("");
     if (confirm) {
       const problem = checkSequence(data);
-      if (problem) return setError(problem);
+      if (problem) {
+        if (problem.startsWith("Renombre")) select(steps[2]);
+        if (problem.startsWith("Heridas")) select(steps[4]);
+        return setError(problem);
+      }
     }
     const form = new FormData();
     for (const [k, v] of Object.entries({ eventId, battleId, registrationId, revision, action: confirm ? "confirm" : "draft", data: JSON.stringify(data) })) form.set(k, v);
@@ -98,6 +108,7 @@ export default function AftermathEditor(props: Props) {
   return <fieldset disabled={busy || status === "REJECTED"} className="min-w-0 space-y-4">
     <p className="text-sm text-[var(--muted)]">Registra las tiradas hechas en mesa. Se actualizarán la gloria, el renombre y las heridas de las unidades del roster. Los cambios de sendero, altas y retiradas se hacen a mano.</p>
     <Sections labels={steps} active={step} select={select} />
+    {error && <p ref={alert} role="alert" className="rounded-xl border border-red-400/40 bg-red-950/30 p-3 text-red-200">{error}</p>}
     {step === steps[0] && <section className={card}>
       <h2 className="text-xl font-semibold">Recompensa acordada con el rival</h2>
       <p className="text-sm">Comprueba la condición de victoria del plan y quién elige antes de continuar.</p>
@@ -135,11 +146,15 @@ export default function AftermathEditor(props: Props) {
     {step === steps[2] && <section className={card}>
       <h2 className="text-xl font-semibold">Renombre por unidad</h2>
       <p className="text-sm">Marca las unidades que participaron. Elige una laureada distinta del general y anota su D6. Si una recompensa lo permite, elige una segunda.</p>
+      <p aria-live="polite" className={favoured.selected.length > favoured.limit ? "text-red-300" : "text-sm"}>
+        Laureadas · {favoured.selected.length} de {favoured.limit} {favoured.names && " · " + favoured.names}
+        {favoured.selected.length > favoured.limit && " · Elige «Sin tirada» en las unidades sobrantes."}
+      </p>
       {!data.units.length && <p>Sin unidades guardadas al iniciar la secuencia. Puedes anotar el resultado en el campo inferior.</p>}
       {data.units.map(u => {
         const result = unitResult(u, data);
         return <details key={u.id} className={card}>
-          <summary className="cursor-pointer">{u.name} · {conditions[u.condition]} · +{result.gain} PR · {result.rank}</summary>
+          <summary className="cursor-pointer">{u.name} · {conditions[u.condition]} · +{result.gain} PR · {result.rank}{u.favoured > 0 && " · Laureada"}</summary>
           <label className="block text-sm">Participación
             <select className={input} value={u.condition} onChange={e => update(u, {
               condition: e.target.value as UnitRecord["condition"], survival: 0, injuries: 0, rest: 0, favoured: 0, bonus: 0, contamination: false,
@@ -152,10 +167,9 @@ export default function AftermathEditor(props: Props) {
             <NumberField label="PR por purificación y otros bonos" value={u.bonus} set={bonus => update(u, { bonus })} />
           </>}
           <p>{u.renown} → {u.renown + result.gain} PR · {result.rank}</p>
-          <label className="block text-sm">Sendero o habilidad elegida<input list="paths" className={input} maxLength={200} value={u.advancement} onChange={e => update(u, { advancement: e.target.value })} /></label>
+          <PathChoice label="Sendero o habilidad elegida" options={options.paths} value={u.advancement} onChange={advancement => update(u, { advancement })} />
         </details>;
       })}
-      <datalist id="paths">{options.paths.map(v => <option key={v} value={v} />)}</datalist>
       {notes("renown", "Rangos, habilidades y resultados adicionales")}
     </section>}
     {step === steps[3] && <section className={card}>
@@ -177,7 +191,7 @@ export default function AftermathEditor(props: Props) {
       {choice("enhancements", "Mejoras transferidas o retiradas", options.improvements)}
       {choice("replacement", "Nuevo general, si cambia", heroes.filter(u => u.role !== "GENERAL").map(u => u.name))}
       {data.replacement && <Dice label="Heridas del antiguo general" sides={3} value={data.generalWounds} set={generalWounds => change({ generalWounds })} />}
-      {choice("pathChange", "Cambio de sendero (baja un rango)", options.paths)}
+      <PathChoice label="Cambio de sendero (baja un rango)" options={options.paths} value={data.pathChange} onChange={pathChange => change({ pathChange })} />
       <p className="text-sm text-[var(--muted)]">Al cambiar de sendero, ajusta el renombre al mínimo del nuevo rango y vuelve a elegir las habilidades correspondientes.</p>
       {notes("management", "Unidades afectadas, habilidades y otros cambios")}
     </section>}
@@ -190,10 +204,10 @@ export default function AftermathEditor(props: Props) {
       <a className="self-center text-sm underline" href={wildsUrl + "#The-Aftermath-Sequence"} target="_blank" rel="noreferrer">Reglas de campaña</a>
       {options.url && <a className="self-center text-sm underline" href={options.url + "#PATH-TO-GLORY"} target="_blank" rel="noreferrer">Reglas de facción</a>}
     </div>
-    <p className="text-sm">Ganados {totals.earned} · Recuperados {totals.refund} · Gastados {totals.spent} · <strong>Saldo previsto {props.balance + netGlory(totals)} PG</strong></p>
+    <p className="text-sm">Saldo anterior {props.balance} PG · Ganados {totals.earned} · Recuperados {totals.refund} · Gastados {totals.spent} · <strong>Saldo previsto {props.balance + netGlory(totals)} PG</strong></p>
+    {props.balance + netGlory(totals) < 0 && <p className="text-amber-200">Faltan {-props.balance - netGlory(totals)} PG para este gasto. Solo cuentan las partidas anteriores aprobadas con consecuencias confirmadas. A igual fecha se usa la hora de registro.</p>}
     {status === "PENDING" && <p className="text-amber-200">{confirmed ? "Secuencia lista." : "Puedes dejar la secuencia lista."} Se aplicará cuando la organización apruebe la partida.</p>}
     <p className="text-sm text-[var(--muted)]">Quienes puedan ver el evento podrán consultar las consecuencias confirmadas. Los borradores solo los veis tú y la organización.</p>
-    {error && <p role="alert" className="text-red-300">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <div className="flex flex-wrap gap-3">
       {(!confirmed || status === "PENDING") && status !== "REJECTED" && <button type="button" className={button} onClick={() => save(false)}>{confirmed ? "Volver a borrador" : "Guardar borrador"}</button>}

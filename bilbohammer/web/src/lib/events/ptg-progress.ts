@@ -9,6 +9,26 @@ export function orderKey(p: Pick<PostEntry, "date" | "createdAt" | "battleId">) 
   return [p.date, p.createdAt, p.battleId].join("/");
 }
 
+const madrid = new Intl.DateTimeFormat("es-ES", {
+  timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", year: "numeric",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+});
+
+export function uploadTime(value: Date | string) {
+  return madrid.format(new Date(value));
+}
+
+export function gloryConflict(entries: LegacyEntry[], posts: PostEntry[]) {
+  const rows = timeline(entries, posts);
+  const row = rows.find(r => r.balance < 0);
+  if (!row) return null;
+  const previous = row.balance - row.amount;
+  const detail = row.post?.totals
+    ? `${row.post.plan} del ${row.post.date} (alta ${uploadTime(row.post.createdAt)}). Saldo previo ${previous} PG, ganados ${row.post.totals.earned}, recuperados ${row.post.totals.refund}, gastados ${row.post.totals.spent}.`
+    : `Movimiento «${row.entry?.concept}» del ${row.key.slice(0, 10)}. Saldo previo ${previous} PG, movimiento ${row.amount} PG.`;
+  return { key: row.key, message: `Saldo de gloria negativo en ${detail} Faltan ${-row.balance} PG. Revisa el gasto y las consecuencias anteriores. Solo cuentan las confirmadas de partidas aprobadas.` };
+}
+
 export function timeline(entries: LegacyEntry[], posts: PostEntry[]) {
   const rows = [
     ...entries.map((entry, i) => ({

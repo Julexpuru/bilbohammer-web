@@ -78,26 +78,43 @@ export function unitResult(u: UnitRecord, data: Aftermath) {
   return { gain, rank: renownRank(u.renown + gain), before, severity, wounds: before >= 18 ? before : Math.max(0, before - heals) };
 }
 
+export function laureates(data: Aftermath) {
+  const selected = data.units.filter(u => u.favoured && ["survived", "destroyed"].includes(u.condition));
+  const limit = data.rewardType === "Segundo laureado" ? 2 : 1;
+  const names = selected.map(u => (u.name || "Unidad " + (data.units.indexOf(u) + 1)) + " (D6 = " + u.favoured + ")").join(", ");
+  return { selected, limit, names };
+}
+
 export function checkSequence(data: Aftermath) {
   if (data.mode === "assisted" && data.opponentPoints === null) return "Indica los puntos del rival.";
   if (data.expansion !== "none" && !data.cost) return "Indica el coste de la expansión.";
   if (data.replacement && !data.generalWounds) return "Anota el D3 de heridas del antiguo general.";
   if (new Set(data.units.map(u => u.id)).size !== data.units.length) return "Hay unidades duplicadas.";
-  if (data.units.filter(u => u.condition === "resting").length > 1) return "Solo puede descansar una unidad.";
-  const favoured = data.units.filter(u => u.favoured && ["survived", "destroyed"].includes(u.condition));
-  if (favoured.some(u => u.role === "GENERAL")) return "El general no puede ser guerrero laureado.";
-  if (favoured.length > (data.rewardType === "Segundo laureado" ? 2 : 1)) return "Revisa las unidades laureadas.";
+  const resting = data.units.filter(u => u.condition === "resting");
+  if (resting.length > 1) return "Renombre · Solo puede descansar una unidad. Has marcado " + resting.map(u => u.name).join(", ") + ".";
+  const { selected, limit, names } = laureates(data);
+  const general = selected.find(u => u.role === "GENERAL");
+  if (general) return "Renombre · " + general.name + " es el general y no puede ser guerrero laureado.";
+  if (selected.length > limit) return `Renombre · Has marcado ${selected.length} unidades laureadas de un máximo de ${limit}. ${names}. En «Guerreros laureados» elige «Sin tirada» en las sobrantes.`
+    + (limit === 1 ? " Si obtuviste «Segundo laureado», selecciónalo en Recompensas." : "");
   for (const u of data.units) {
-    if ((u.condition === "survived" && !u.survival) || (u.condition === "destroyed" && !u.injuries) || (u.condition === "resting" && !u.rest))
-      return "Falta la tirada de " + u.name + ".";
+    if (u.condition === "survived" && !u.survival) return "Renombre · Falta el D3 de supervivencia de " + u.name + ".";
+    if (u.condition === "destroyed" && !u.injuries) return "Heridas · Falta el D3 de heridas por eliminación de " + u.name + ".";
+    if (u.condition === "resting" && !u.rest) return "Heridas · Falta el D6 de curación por descanso de " + u.name + ".";
     if (u.retire && u.points % 2) return "Indica el reintegro de " + u.name + " manualmente y desmarca su retirada para evitar redondeos.";
   }
   const heroes = new Set<string>();
   for (const r of data.rituals) {
     if (!r.hero && !r.roll && !r.target) continue;
     const eligible = (u: UnitRecord) => !u.retire && unitResult(u, data).before < 18;
-    if (!data.units.some(u => u.id === r.hero && u.role !== "UNIT" && eligible(u)) || heroes.has(r.hero) || !r.roll || (r.roll > 1 && !data.units.some(u => u.id === r.target && eligible(u))))
-      return "Revisa los héroes, tiradas y objetivos de los rituales.";
+    const prefix = "Heridas · Ritual " + (data.rituals.indexOf(r) + 1) + ". ";
+    const hero = data.units.find(u => u.id === r.hero && u.role !== "UNIT");
+    if (!hero) return prefix + "Selecciona un héroe.";
+    if (!eligible(hero)) return prefix + hero.name + " está retirado o acumula 18 heridas o más.";
+    if (heroes.has(r.hero)) return prefix + hero.name + " no puede realizar dos rituales. Elige otro héroe.";
+    if (!r.roll) return prefix + "Falta el D6 del ritual de " + hero.name + ".";
+    if (r.roll > 1 && !data.units.some(u => u.id === r.target && eligible(u)))
+      return prefix + "Elige una unidad para curar que no esté retirada y tenga menos de 18 heridas.";
     heroes.add(r.hero);
   }
   return null;

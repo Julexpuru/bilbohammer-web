@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aftermathSchema, type PostEntry } from "./ptg-aftermath";
-import { confirmedPosts, manualUnit, progressUnit, timeline } from "./ptg-progress";
+import { confirmedPosts, gloryConflict, manualUnit, progressUnit, timeline } from "./ptg-progress";
 import { type PtgUnit } from "./ptg-roster";
 
 const unit: PtgUnit = {
@@ -37,5 +37,11 @@ describe("progresión cronológica", () => {
     const late = { ...injury, date: rest.date, createdAt: "2026-12-11T00:00:00.000Z" };
     const rows = timeline([{ amount: 10, concept: "Inicio", notes: null, createdAt: "2026-12-01T10:00:00.000Z" }], [late, rest]);
     expect(rows.map(r => r.balance)).toEqual([10, -70, 30]);
+  });
+  it("desempata dos altas del mismo día por hora aunque se aprueben al revés", () => {
+    const early = { ...injury, date: rest.date, createdAt: "2026-12-10T09:00:00.000Z" };
+    const late = { ...rest, createdAt: "2026-12-10T09:01:00.000Z" };
+    expect(gloryConflict([], [late, early])).toBeNull();
+    expect(gloryConflict([], [late])?.message).toMatch(/10:01:00.*Saldo previo 0.*gastados 80.*Faltan 80 PG/);
   });
 });

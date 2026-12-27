@@ -6,7 +6,14 @@ Prioridad: P2
 Área: eventos
 Owner: shared
 Origen: bases y roster de ejemplo facilitados por el usuario
-Última actualización: 2026-12-23
+Última actualización: 2026-12-27
+
+## Revisión del 27 de diciembre de 2026
+
+- Renombre identifica las unidades laureadas por nombre y tirada. La confirmación indica el paso y la corrección necesaria. Los borradores siguen admitiendo secuencias incompletas.
+- Los selectores de senderos de unidad, avance y cambio admiten «Otro» y conservan texto libre. Ampliadas las sugerencias con los senderos adicionales de Blighted Wilds y los de Ascension y Ravaged Coast. Traducciones orientativas sujetas a las bases del club.
+- Los errores de saldo identifican el movimiento que causa el déficit, los importes y una posible partida anterior sin contabilizar. Se mantiene el orden por fecha de juego, instante original de alta y, en caso de empate, identificador. Se muestra el alta en horario de Madrid.
+- El relato compartido admite 30 000 caracteres. Lo editan los dos jugadores de la partida y la organización desde el historial, con comprobación de conflictos. Se conserva en el campo de notas del reporte sin cambiar el resultado ni las consecuencias. Sin migración.
 
 ## Alcance analizado
 

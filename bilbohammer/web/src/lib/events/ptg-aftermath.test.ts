@@ -49,6 +49,17 @@ describe("consecuencias individuales", () => {
     expect(recordedGlory({ confirmed: true, totals }, false)).toBeNull();
     expect(gloryHistory([{ amount: 50 }, { amount: -10 }], [{ totals }, { totals: null }])).toEqual({ balance: 125, earned: 235 });
   });
+  it("identifica las laureadas, indica cómo retirar el D6 y permite la recompensa", () => {
+    const data = startAftermath({}, [], null);
+    data.units = ["Alas", "Sombras"].map(name => unitRecord.parse({
+      id: name, name, role: "UNIT", renown: 0, wounds: 0, points: 90, condition: "survived", survival: 1, favoured: 4,
+    }));
+    expect(checkSequence(data)).toMatch(/Alas.*Sombras.*Sin tirada.*Segundo laureado/);
+    data.rewardType = "Segundo laureado";
+    expect(checkSequence(data)).toBeNull();
+    data.units[1].survival = 0;
+    expect(checkSequence(data)).toContain("D3 de supervivencia de Sombras");
+  });
   it("determina la cicatriz antes de curar y limita los laureados y rituales", () => {
     const data = startAftermath({}, [], null);
     const u = unitRecord.parse({ id: "g", name: "General", role: "GENERAL", points: 210, wounds: 6, renown: 14,

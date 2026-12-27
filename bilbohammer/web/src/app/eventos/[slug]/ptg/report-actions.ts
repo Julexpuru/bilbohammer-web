@@ -12,6 +12,29 @@ import { parseReport, reportVersion } from "./report";
 
 class ReportError extends Error {}
 
+export async function saveBattleLore(form: FormData) {
+  const eventId = String(form.get("eventId") ?? "");
+  const id = String(form.get("battleId") ?? "");
+  const value = form.get("notes");
+  if (!eventId || !id || typeof value !== "string" || value.length > 30000)
+    return { error: "Indica la partida y un relato de hasta 30 000 caracteres." };
+  const access = await ptgAccess(eventId).catch(() => null);
+  if (!access) return { error: "Solo los dos jugadores y la organización pueden editar la descripción." };
+  const own = { userId: access.userId, status: { not: "CANCELLED" as const } };
+  const where = { id, eventId, ...(access.canManage ? {} : { OR: [{ player: own }, { rival: own }] }) };
+  const battle = await prisma.ptgBattle.findFirst({ where, select: { data: true } });
+  if (!battle) return { error: "La partida no existe o no eres uno de sus jugadores." };
+  const data = battle.data as Prisma.JsonObject;
+  const conflict = "Otra persona ha cambiado la partida. Copia tu texto y recarga para revisar la última versión.";
+  if ((data.notes ?? "") !== form.get("original")) return { error: conflict };
+  const saved = await prisma.ptgBattle.updateMany({
+    where: { ...where, data: { equals: data } }, data: { data: { ...data, notes: value.trim() } },
+  });
+  if (!saved.count) return { error: conflict };
+  revalidatePath("/eventos/" + buildEventSlug(eventId, access.event.title));
+  return { error: "" };
+}
+
 export async function changeBattle(form: FormData) {
   const eventId = String(form.get("eventId") ?? "");
   const id = String(form.get("battleId") ?? "");
@@ -76,8 +99,9 @@ export async function changeBattle(form: FormData) {
           data: { ...(row.data as Prisma.JsonObject), opponentPoints: data.opponentPoints, totals },
         } });
       }
-      if (updated) await tx.ptgBattle.update({ where: { id }, data: updated });
-      else await tx.ptgBattle.delete({ where: { id } });
+      const where = { id, eventId, data: { equals: battle.data as Prisma.JsonObject } };
+      const result = updated ? await tx.ptgBattle.updateMany({ where, data: updated }) : await tx.ptgBattle.deleteMany({ where });
+      if (!result.count) throw new ReportError(conflict);
     });
   } catch (error) {
     return { error: error instanceof ReportError ? error.message : "No se pudo modificar la partida. Recarga e inténtalo de nuevo." };

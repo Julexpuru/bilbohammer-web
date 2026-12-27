@@ -2,7 +2,7 @@ import "server-only";
 import { type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { aftermathSchema, recordedGlory, type PostEntry } from "@/lib/events/ptg-aftermath";
-import { confirmedPosts, progressUnit, timeline } from "@/lib/events/ptg-progress";
+import { confirmedPosts, gloryConflict, progressUnit, battleTime, orderKey } from "@/lib/events/ptg-progress";
 import { ptgRosterSchema } from "@/lib/events/ptg-roster";
 
 export async function rosterHistory(eventId: string, registrationId: string, db: Prisma.TransactionClient = prisma) {
@@ -29,8 +29,18 @@ export async function applySequence(tx: Prisma.TransactionClient, eventId: strin
   const { entries, posts } = await rosterHistory(eventId, registrationId, tx);
   const previous = confirmedPosts(posts);
   const next = confirmedPosts([...posts.filter(p => p.battleId !== post.battleId), post]);
-  const invalid = timeline(entries, next).find(row => row.balance < 0);
-  if (invalid) return "Saldo de gloria negativo el " + invalid.key.slice(0, 10) + ". Revisa las partidas y los gastos por fecha.";
+  const invalid = gloryConflict(entries, next);
+  if (invalid) {
+    const candidates = await tx.ptgBattle.findMany({
+      where: { eventId, id: { not: post.battleId }, status: { in: ["PENDING", "APPROVED"] },
+        OR: [{ playerRegistrationId: registrationId }, { rivalRegistrationId: registrationId }] },
+      select: { id: true, playedAt: true, createdAt: true, battlePlan: true, status: true },
+      orderBy: [{ playedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    });
+    const earlier = candidates.find(b => orderKey(battleTime(b)) < invalid.key && !previous.some(p => p.battleId === b.id));
+    if (!earlier) return invalid.message;
+    return invalid.message + ` Sin contabilizar antes de ese gasto · ${earlier.battlePlan} del ${battleTime(earlier).date} (${earlier.status === "PENDING" ? "pendiente de aprobación" : "consecuencias sin confirmar"}).`;
+  }
   if (!post.data.units.length && !previous.some(p => p.battleId === post.battleId && p.data.units.length)) return;
   const roster = await tx.ptgRoster.findFirst({ where: { eventId, registrationId } });
   if (!roster) return;

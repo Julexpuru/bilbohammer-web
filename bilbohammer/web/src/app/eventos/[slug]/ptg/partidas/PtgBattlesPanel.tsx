@@ -8,6 +8,8 @@ import { SequenceDetails } from "../GloryHistory";
 import ReviewForm from "./ReviewForm";
 import BattleDetails from "./BattleDetails";
 import ReportControls from "./ReportControls";
+import BattleLore from "./BattleLore";
+import { uploadTime } from "@/lib/events/ptg-progress";
 import { reportVersion } from "../report";
 
 const button = "inline-block rounded-xl border px-3 py-2 text-sm";
@@ -62,6 +64,7 @@ export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string
         <tbody>{battles.map(b => {
           const { data, winner, date, points, description } = info(b);
           const version = canManage ? reportVersion(b) : "";
+          const canWrite = canManage || own?.id === b.playerRegistrationId || own?.id === b.rivalRegistrationId;
           const approved = b.status === "APPROVED", rejected = b.status === "REJECTED";
           return <tr key={b.id} className="border-t border-white/10 hover:bg-white/5">
             <td className="whitespace-nowrap">
@@ -70,6 +73,7 @@ export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string
                 className="mt-1 block text-sky-300 underline underline-offset-4 hover:text-sky-100">
                 <div className="space-y-2 whitespace-normal [overflow-wrap:anywhere]">
                   <p>{date} · {b.battlePlan} · {approved ? "Aprobada" : rejected ? "Rechazada" : "Pendiente"}</p>
+                  <p>Registrada el {uploadTime(b.createdAt)} (Madrid)</p>
                   <p>Jugador 1 · <strong>{nick(b.player)}</strong> · {data.playerPoints ?? "—"} pts</p>
                   <p>Jugador 2 · <strong>{nick(b.rival)}</strong> · {data.rivalPoints ?? "—"} pts</p>
                   <p>Resultado · <strong>{winner}</strong></p>
@@ -98,8 +102,10 @@ export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string
                 : <button disabled className={style}>{label}</button>}</td>;
             })}
             <td className="whitespace-nowrap">{points}</td><td>{winner}</td>
-            <td>{description ? <BattleDetails label="Ver descripción" title={b.battlePlan} className={button + " border-white/20 hover:bg-white/10"}>
-              <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{description}</p>
+            <td>{description || canWrite ? <BattleDetails label={description ? "Ver descripción" : "Añadir relato"} title={b.battlePlan} className={button + " border-white/20 hover:bg-white/10"}>
+              {canWrite ? <BattleLore eventId={eventId} battleId={b.id} notes={data.notes ?? ""} /> :
+                <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{data.notes}</p>}
+              {data.rewards && <p className="mt-4 whitespace-pre-wrap [overflow-wrap:anywhere]">Recompensas · {data.rewards}</p>}
             </BattleDetails> : <button disabled className={button + " border-gray-500/30 text-gray-500"}>Ver descripción</button>}</td>
             <td>{approved ? "Aprobada" : rejected ? "Rechazada" : "Pendiente"}
               {rejected && b.rejectionReason && <p className="text-xs [overflow-wrap:anywhere]">{b.rejectionReason}</p>}</td>
@@ -113,8 +119,9 @@ export default async function PtgBattlesPanel({ eventSlug }: { eventSlug: string
         const { winner, date, points, description } = info(b);
         return <article className="space-y-3 rounded-xl border border-amber-400/30 p-4 text-sm" key={b.id}>
           <h3 className="font-semibold">{nick(b.player)} · {nick(b.rival)} · {date}</h3>
+          <p>Registrada el {uploadTime(b.createdAt)} (Madrid)</p>
           <p>{b.battlePlan} · {points} puntos · Resultado · {winner}</p>
-          {description && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{description}</p>}
+          {description && <p className="max-h-48 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{description}</p>}
           <ReviewForm eventId={eventId} battleId={b.id} slug={slug} version={reportVersion(b)} />
         </article>;
       })}
