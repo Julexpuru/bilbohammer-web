@@ -16,6 +16,30 @@ button:disabled{opacity:.5;cursor:default}.pool{display:grid;grid-template-colum
 #ruleResults details{background:white;border-radius:10px;padding:12px;margin:0 0 6px}
 #ruleResults details[open]{border-left:4px solid #82b33e}
 #ruleResults details div{white-space:pre-line;margin-top:8px;line-height:1.6}
+@media screen {
+  :root{color-scheme:dark;--bg:#0b1216;--card:#0f1f29;--text:#e6f1f5;--muted:#a1bbc9;--accent:#56c5f1;--line:#ffffff21;--tint:#183341}
+  :root[data-theme=light]{color-scheme:light;--bg:#f7fbff;--card:white;--text:#0b1216;--muted:#526572;--accent:#036a99;--line:#10243424;--tint:#e0f2fe}
+  body,header,#quick{background:var(--bg);color:var(--text)}
+  article,.match,.dock,input,select,textarea,.bar select,#ruleResults details{color:var(--text);background:var(--card);border-color:var(--line);box-shadow:none}
+  button,.match b,.rules,.attrs div,#ruleTabs button,details[open] summary{color:var(--text);background:var(--tint)}
+  .primary,.lime,.hot b,.match:hover b,#ruleTabs button[aria-pressed=true]{background:#34b3e6;color:#07141b}
+  small,label,.muted,th,footer{color:var(--muted)}
+  a,#quick a,.link,.skill,.brand{color:var(--accent)}
+  td,th,.line{border-color:var(--line)}
+  nav{flex-wrap:wrap;gap:7px;padding-bottom:8px}
+  nav button{border:1px solid var(--line);color:var(--muted);background:transparent;padding:9px 14px;border-radius:999px;font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+  nav .active,nav button:hover{background:var(--tint);border-color:var(--text);color:var(--text)}
+  .hero{border:1px solid #ffffff20;background:linear-gradient(112deg,#123145,#095379)}
+  .hero .kicker{color:#91dffd}
+  .embedded main,.embedded .bar{max-width:none;padding:10px}
+  .embedded .brand{font-size:15px;letter-spacing:0}
+  .embedded footer{display:none}
+  .dice small{color:var(--text);background:var(--tint)}
+  .dice b{background:#075985}
+  progress{accent-color:var(--accent)}
+  .trial p{color:var(--muted);font-size:14px;margin-top:8px}
+  @media(max-width:600px){nav button{padding:8px 10px;font-size:10px;letter-spacing:.06em}.brand{font-size:17px}}
+}
 </style>
 <header><div class=bar id=top></div><nav id=nav></nav></header><main id=app>Cargando la liga…</main><div role=status id=msg></div>
 <dialog id=quick aria-labelledby=ruleTitle>

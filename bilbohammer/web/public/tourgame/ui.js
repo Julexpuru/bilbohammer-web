@@ -1,12 +1,12 @@
 const $ = (id) => document.getElementById(id),
   online = window.tgServer === true;
-const key = "bilbo.tg.pilot.v07",
+const key = inEvent ? "bilbo.tg.event.v1."+eventScope : "bilbo.tg.pilot.v07",
   token = location.hash.slice(1);
 let S,
   L,
   id = 0,
   actor = -1,
-  page = 0,
+  page = sectionPage,
   mi = 0,
   ti = 0,
   round = 0,
@@ -53,6 +53,8 @@ async function load() {
       ti = actor;
     }
   } else S = JSON.parse(localStorage.getItem(key)) || trialState();
+  if (inEvent) id = Number(localStorage.getItem(key+".league")) || 0;
+  if (!S.leagues[id]) id = 0;
   render();
 }
 async function send(a, target) {
@@ -1119,48 +1121,11 @@ function render() {
   if ((page === 6 && !L.games[mi]) || (page === 7 && !L.teams[ti])) page = 0;
   $("top").innerHTML =
     `<div class=brand>TOUR<span>GAME</span></div><select aria-label="Competición" onchange="switchLeague(+this.value)">${S.leagues.map((l, i) => opt(i, l.name, id)).join("")}</select>`;
-  $("nav").innerHTML = [
-    "Resumen",
-    "Jornadas",
-    "Clasificación",
-    "Equipos",
-    "Estadísticas",
-    actor === -1 ? "Comisario" : "Bases",
-  ]
-    .map((n, i) =>
-      btn(
-        n,
-        "go(" + i + ")",
-        i === ([6, 7].includes(page) ? (page === 6 ? 1 : 3) : page)
-          ? "active"
-          : "",
-      ),
-    )
-    .join("");
-  if (page !== 6)
-    $("top").insertAdjacentHTML(
-      "beforeend",
-      btn("Reglas rápidas", "openRules()", "tiny"),
-    );
+  if (inEvent && page !== 6 && page !== 11)
+    $("top").insertAdjacentHTML("beforeend",btn("Reglas rápidas","openRules()","tiny"));
   if (acting !== null) $("top").querySelector("select").disabled = true;
-  $("nav").insertAdjacentHTML(
-    "afterbegin",
-    btn("Participantes", "go(8)", page === 8 ? "active" : ""),
-  );
-  if (actor === -2)
-    $("nav").insertAdjacentHTML(
-      "afterbegin",
-      btn("Crear mi equipo", "go(3)", page === 3 ? "active" : ""),
-    );
-  if (actor >= 0)
-    $("nav").insertAdjacentHTML(
-      "afterbegin",
-      btn(
-        "Mi equipo",
-        "go(7,actor)",
-        page === 7 && ti === actor ? "active" : "",
-      ),
-    );
+  eventHeader();
+  if (inEvent) localStorage.setItem(key+".league",String(id));
   $("app").innerHTML =
     (acting !== null
       ? '<article class="row spread">Simulación · ' +
@@ -1168,13 +1133,15 @@ function render() {
         btn("Volver al comisario", "localView(null)") +
         "</article>"
       : "") +
-    [home, calendar, ranks, teams, leaders, admin, match, team, directory][
+    [home, calendar, ranks, teams, leaders, admin, match, team, directory, descriptionPage, resourcesPage, rulesPage][
       page
     ]() +
-    `<footer>BILBOHAMMER　 /　${online ? "Liga compartida" : "Prueba local en este navegador"} · ${actor === -1 ? "Comisario" : actor === -2 ? esc(myAlias) : esc(L.teams[actor]?.coach)} · v0.7</footer>`;
+    `<footer>BILBOHAMMER　 /　${online ? "Liga compartida" : "Prueba local en este navegador"} · ${actor === -1 ? "Comisario" : actor === -2 ? esc(myAlias) : esc(L.teams[actor]?.coach)} · v0.8</footer>`;
   $("app").insertAdjacentHTML("afterbegin", phaseBanner());
-  if (page === 0 && acting === null)
+  if (page === 0 && acting === null && !inEvent)
     $("app").querySelector(".hero").insertAdjacentHTML("afterend", trialPanel());
+  if (inEvent && page !== sectionPage && acting === null)
+    $("app").insertAdjacentHTML("afterbegin",btn("← Volver a la sección","go(sectionPage)","tiny"));
   calc();
 }
 document.addEventListener("input", (e) => {
@@ -1219,6 +1186,7 @@ function switchLeague(i) {
   if (page === 0) {
     id = i;
     round = 0;
+    if (inEvent) page = sectionPage;
     render();
   } else render();
 }

@@ -368,20 +368,6 @@ export function GameCard(props: GameCardProps) {
         </div>
         {uploadError ? <p className="text-xs text-red-500">{uploadError}</p> : null}
       </summary>
-      {slug === "bb" && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] px-5 py-4">
-          <div>
-            <h3 className="font-semibold">TourGame · Liga de Blood Bowl</h3>
-            <p className="text-sm text-[var(--muted)]">
-              Prueba un partido o crea tu equipo con datos ficticios. Los cambios se guardan en este navegador.
-            </p>
-          </div>
-          <a className="rounded-full bg-emerald-800 px-5 py-3 font-semibold text-white hover:bg-emerald-900"
-             href="/tourgame/index.html" target="_blank" rel="noopener noreferrer">
-            Probar TourGame ↗
-          </a>
-        </div>
-      )}
 
       <div className="overflow-hidden border-t border-[var(--hairline)]">
         <div className="relative h-64 w-full">
@@ -633,3 +619,4 @@ function useMemberSearch(query: string) {
 
   return { results, loading };
 }
+

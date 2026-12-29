@@ -2,6 +2,10 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2026-12-29
+
+- Piloto de TourGame en las pestañas de Blood Bowl, Liga, General. El evento conserva sus apartados comunes. La simulación se guarda por evento en el navegador. Quedan pendientes la conexión a inscripciones reales y la persistencia compartida.
+
 ## 2026-12-27
 
 - Las tablas competitivas ordenan las fechas por instante de juego y alta, los marcadores y porcentajes por su valor numérico y los enlaces por nombre. Gestión de usuarios interpreta fechas solo en sus columnas de fecha. El historial narrativo permite alternar el sentido de la fecha sin modificar el orden de cálculo de las consecuencias.
