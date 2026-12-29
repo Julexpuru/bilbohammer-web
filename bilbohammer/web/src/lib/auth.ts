@@ -118,6 +118,7 @@ export const authConfig = {
               nick: true,
               email: true,
               roles: true,
+              memberships: { where: { ended: null, voided: false }, select: { memberNumber: true } },
               isActive: true,
             },
           });
@@ -171,7 +172,7 @@ export const authConfig = {
           sessionUser.image = chosen;
           sessionUser.nick = u.nick ?? null;
           sessionUser.name = getUserDisplayName(u, sessionUser.name ?? null);
-          const dbRoles = normalizeRoles(u.roles);
+          const dbRoles = normalizeRoles(u.roles).filter(role => role !== "JUNTA" || u.memberships.length > 0);
           sessionUser.roles = dbRoles;
           sessionUser.rol = dbRoles[0] ?? null;
           (token as AnyObject).avatarUrl = u.avatarUrl ?? null;
@@ -198,6 +199,13 @@ export const authConfig = {
   },
   events: {
     async signIn({ user, account, profile }) {
+      // No variar updatedAt, que protege los formularios administrativos abiertos.
+      try {
+        await prisma.$executeRaw`UPDATE "User" SET "lastLoginAt" = clock_timestamp() AT TIME ZONE 'UTC'
+          WHERE id = ${Number(user.id)} AND "isActive"`;
+      } catch {
+        console.warn("No se pudo registrar el último inicio de sesión.");
+      }
       if (account?.provider === "google") {
         try {
           await actualizaPerfilGoogleSiNecesario({

@@ -2,6 +2,10 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2026-12-30
+
+- BH-032 · Altas, bajas, reingresos, periodos y último inicio de sesión en la rama local `bh-032`. Validación con cuentas ficticias, PostgreSQL aislado y Chrome. BH-037 permanece aparte. Pendientes autorización de despliegue y validación personal.
+
 ## 2026-12-29
 
 - Cerrado el alcance inicial de BH-031. Las integraciones continúan en BH-032 a BH-037. Creada BH-038 para configurar SMTP en Render y comprobar la entrega de correo.

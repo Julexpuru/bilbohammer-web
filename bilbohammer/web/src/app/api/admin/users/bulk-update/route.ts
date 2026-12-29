@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         }
         const current = await tx.user.findUnique({
           where: { id: userId },
-          select: { email: true, roles: true, memberRecord: true, updatedAt: true, name: true, nick: true, etiquetas: true, isActive: true },
+          select: { email: true, roles: true, memberRecord: true, memberships: { where: { ended: null, voided: false }, select: { memberNumber: true } }, updatedAt: true, name: true, nick: true, etiquetas: true, isActive: true },
         });
         if (!current || current.updatedAt.toISOString() !== updatedAt) {
           throw new Conflict("La ficha ha cambiado. Recarga antes de editar.");
@@ -63,6 +63,10 @@ export async function POST(request: Request) {
         const { firstName, lastName, contactEmail, redactor, admin, junta, etiquetas, name, nick, ...account } = patch;
         const census = firstName !== undefined || lastName !== undefined || contactEmail !== undefined;
         if (census && !current.memberRecord) throw new Conflict("La cuenta carece de ficha censal.");
+        if (junta && (current.roles.includes("AMIGO") || !current.roles.includes("SOCIO") || !current.memberRecord?.memberNumber ||
+          current.memberships[0]?.memberNumber !== current.memberRecord.memberNumber)) {
+          throw new Conflict("Junta requiere una membresía vigente.");
+        }
         const roles = new Set(current.roles);
         const permissions = { REDACTOR: redactor, ADMIN: admin, JUNTA: junta };
         for (const key of ["REDACTOR", "ADMIN", "JUNTA"] as const) {

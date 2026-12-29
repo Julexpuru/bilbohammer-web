@@ -16,7 +16,7 @@ type Profile = {
   email?: string | null;
   name?: string | null;
   nick?: string | null;
-  memberSince?: string | null; // ISO
+
   description?: string | null;
   avatarUrl?: string | null;
   games?: string[]; // UI ids
@@ -84,7 +84,7 @@ export default function ClientEditWrapper({ profile }: { profile: Profile }) {
   // local draft – NO afecta al perfil fuera del modal
   const [name, setName] = useState(profile.name ?? "");
   const [nick, setNick] = useState(profile.nick ?? "");
-  const [memberSince, setMemberSince] = useState(profile.memberSince ?? "");
+
   const [description, setDescription] = useState(profile.description ?? "");
   const [games, setGames] = useState<GameId[]>(
     (profile.games as GameId[] | undefined) ?? []
@@ -129,7 +129,7 @@ export default function ClientEditWrapper({ profile }: { profile: Profile }) {
       const payload = {
         name,
         nick,
-        membershipSince: memberSince ? memberSince : null,
+
         description,
         juegos: games, // el API debe mapear UI -> enum Prisma
         factions,      // el API debe mapear UI -> enum Prisma
@@ -368,15 +368,6 @@ export default function ClientEditWrapper({ profile }: { profile: Profile }) {
                       className="w-full mt-1 px-2 py-1 rounded border" style={{ backgroundColor: "var(--card)", color: "var(--text)", borderColor: "var(--hairline)" }}
                       value={nick}
                       onChange={(e) => setNick(e.target.value)}
-                    />
-                  </label>
-                  <label className="text-sm col-span-2">
-                    Socio desde
-                    <input
-                      type="date"
-                      className="w-full mt-1 px-2 py-1 rounded border" style={{ backgroundColor: "var(--card)", color: "var(--text)", borderColor: "var(--hairline)" }}
-                      value={memberSince ? `${memberSince}-01` : ""}
-                      onChange={(e) => setMemberSince(e.target.value ? e.target.value.slice(0,7) : "")}
                     />
                   </label>
                   <label className="text-sm col-span-2">

@@ -1,3 +1,4 @@
+import { SYSTEM_ACCOUNT_EMAILS } from "@/constants/system-users";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -40,7 +41,8 @@ export default async function MemberProfilePage({ params }: { params: { memberId
   }
 
   const member = await prisma.user.findUnique({
-    where: { id: memberId },
+    where: { id: memberId, memberRecord: { is: { memberNumber: { not: null } } },
+      NOT: { email: { in: SYSTEM_ACCOUNT_EMAILS, mode: "insensitive" } } },
     select: {
       id: true,
       isActive: true,

@@ -12,7 +12,7 @@ type InviteResult = {
   message?: string | null;
 };
 
-const ROLE_OPTIONS = ["ADMIN", "JUNTA", "REDACTOR", "SOCIO", "AMIGO"] as const;
+const ROLE_OPTIONS = ["AMIGO", "REDACTOR", "ADMIN"] as const;
 function parseRoles(value: string | undefined): string[] {
   if (!value) return [];
   return value
@@ -30,8 +30,6 @@ type NewUserFormState = {
   roles: string;
   etiquetas: string;
   isActive: boolean;
-  membershipSince: string;
-  membershipUntil: string;
   descripcion: string;
 };
 
@@ -40,11 +38,9 @@ function createEmptyNewUserForm(): NewUserFormState {
     name: "",
     nick: "",
     email: "",
-    roles: "SOCIO",
+    roles: "AMIGO",
     etiquetas: "",
     isActive: true,
-    membershipSince: "",
-    membershipUntil: "",
     descripcion: "",
   };
 }
@@ -100,7 +96,7 @@ function RolesDropdown({ value, onChange }: { value: string | undefined; onChang
               <label key={role} className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={rolesSet.has(role)}
+                  checked={rolesSet.has(role)} disabled={role === "AMIGO"}
                   onChange={() => toggleRole(role)}
                   className="h-4 w-4 rounded border-[var(--hairline)] bg-[var(--card-muted)]"
                 />
@@ -164,8 +160,6 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
             roles: newUserForm.roles,
             etiquetas: newUserForm.etiquetas,
             isActive: newUserForm.isActive,
-            membershipSince: newUserForm.membershipSince,
-            membershipUntil: newUserForm.membershipUntil,
             descripcion: newUserForm.descripcion,
           }),
         });
@@ -276,7 +270,7 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
 
   return <>
     <Directory rows={initialRows} actions={<>
-      <button type="button" className="btn btn-accent" onClick={handleOpenNewUser}>+ Nuevo usuario</button>
+      <button type="button" className="btn" onClick={handleOpenNewUser}>+ Nuevo usuario</button>
       <button type="button" className="btn" onClick={handleOpenInvite}>Invitar con correo</button>
     </>} />
       {newUserOpen && (
@@ -334,7 +328,7 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-[var(--text)]">Roles</label>
                   <RolesDropdown value={newUserForm.roles} onChange={(value) => handleNewUserFormChange({ roles: value })} />
-                  <p className="text-xs text-[var(--muted)]">El rol SOCIO no asigna número ni crea una ficha censal.</p>
+                  <p className="text-xs text-[var(--muted)]">Para incorporar al censo utiliza «Alta de socio».</p>
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-[var(--text)]">Etiquetas</label>
@@ -347,28 +341,6 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
                   />
                 </div>
               </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-[var(--text)]">Miembro desde</label>
-                  <input
-                    type="date"
-                    value={newUserForm.membershipSince}
-                    onChange={(event) => handleNewUserFormChange({ membershipSince: event.target.value })}
-                    className="w-full rounded-xl border border-[var(--hairline)] bg-transparent px-3 py-2 text-sm focus:border-[var(--accent)] focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold text-[var(--text)]">Miembro hasta</label>
-                  <input
-                    type="date"
-                    value={newUserForm.membershipUntil}
-                    onChange={(event) => handleNewUserFormChange({ membershipUntil: event.target.value })}
-                    className="w-full rounded-xl border border-[var(--hairline)] bg-transparent px-3 py-2 text-sm focus:border-[var(--accent)] focus:outline-none"
-                  />
-                </div>
-              </div>
-
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--hairline)] bg-[var(--card-muted)] px-4 py-3">
                 <span className="text-sm font-semibold text-[var(--text)]">Estado</span>
                 <label className="inline-flex items-center gap-2 text-sm text-[var(--muted)]">

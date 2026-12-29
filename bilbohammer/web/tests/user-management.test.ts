@@ -48,6 +48,16 @@ it("cuenta fichas numeradas independientemente del rol, sistema o acceso", () =>
   expect(JSON.stringify(rows)).not.toContain("secret");
 });
 
+it("solo permite conceder Junta cuando coinciden rol, número y periodo vigente", async () => {
+  for (const memberships of [[],[{memberNumber:5}]]) {
+    db.user.findUnique.mockResolvedValueOnce({ ...person, memberships });
+    expect((await POST(req({junta:true}))).status).toBe(409);
+  }
+  expect(db.user.update).not.toHaveBeenCalled();
+  db.user.findUnique.mockResolvedValueOnce({ ...person, memberships:[{memberNumber:42}] });
+  expect((await POST(req({junta:true}))).status).toBe(200);
+});
+
 it("busca por identificadores, nombre compuesto, nick y ambos correos", () => {
   expect(search("#042")).toEqual(["8"]);
   expect(search("id:42")).toEqual(["42"]);

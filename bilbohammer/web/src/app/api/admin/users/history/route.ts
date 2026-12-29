@@ -64,8 +64,8 @@ export async function GET(request: Request) {
     changes: Array.isArray(entry.changes) ? entry.changes.flatMap(change => {
       if (!change || typeof change !== "object" || !("field" in change) || typeof change.field !== "string") return [];
       const { field } = change;
-      if (["passwordHash", "email", "contactEmail", "firstName", "lastName", "descripcion"].includes(field)) return [{ field }];
-      if (!["name", "nick", "roles", "etiquetas", "admin", "junta", "redactor", "isActive", "membershipSince", "membershipUntil"].includes(field)) return [];
+      if (["passwordHash", "email", "contactEmail", "firstName", "lastName", "descripcion", "membership", "membershipSince", "membershipUntil"].includes(field)) return [{ field }];
+      if (!["name", "nick", "roles", "etiquetas", "admin", "junta", "redactor", "isActive"].includes(field)) return [];
       return [{ field, before: change.before, after: change.after }];
     }) : [],
   }));

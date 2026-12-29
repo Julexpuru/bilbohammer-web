@@ -4,9 +4,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { formatClubDateTime } from "@/lib/date-format";
 import { base, canActivate, display, labels, numbered, post, role, title, update, type Changes } from "./directory-model";
 import { Copy, Emails, History, Identity, useUnsaved } from "./common";
+import { Membership, type Period } from "./Membership";
 import type { Person } from "./table-config";
 
-const tabs = { resumen: "Resumen", datos: "Datos administrativos", perfil: "Perfil público", acceso: "Acceso y permisos", historial: "Historial" };
+const tabs = { resumen: "Resumen", datos: "Datos administrativos", membresia: "Membresía", perfil: "Perfil público", acceso: "Acceso y permisos", historial: "Historial" };
 const date = (value: string) => value ? formatClubDateTime(value, { dateStyle: "medium" }) : "Sin registrar";
 
 function Activation({ p }: { p: Person }) {
@@ -39,10 +40,11 @@ function Activation({ p }: { p: Person }) {
   </section>;
 }
 
-export function Detail({ p, self, games, factions, initialTab }: {
-  p: Person; self: boolean; games: string[]; factions: string[]; initialTab: string;
+export function Detail({ p, self, games, factions, initialTab, periods = [], isAdmin = false }: {
+  p: Person; self: boolean; games: string[]; factions: string[]; initialTab: string; periods?: Period[]; isAdmin?: boolean;
 }) {
-  const [tab, select] = useState(initialTab === "editar" ? (p.hasRecord ? "datos" : "perfil") : initialTab === "activar" ? "acceso" : Object.keys(tabs).includes(initialTab) ? initialTab : "resumen");
+  const [tab, select] = useState(initialTab === "movimiento" ? "membresia" : initialTab === "editar" ? (p.hasRecord ? "datos" : "perfil") : initialTab === "activar" ? "acceso" : Object.keys(tabs).includes(initialTab) ? initialTab : "resumen");
+  const [autoOpen, setAutoOpen] = useState(initialTab === "movimiento");
   const [editing, edit] = useState(initialTab === "editar" && !p.system ? (p.hasRecord ? "datos" : "perfil") : "");
   const [draft, set] = useState<Changes>({});
   const [busy, pending] = useState(false);
@@ -70,7 +72,7 @@ export function Detail({ p, self, games, factions, initialTab }: {
   useUnsaved(dirty && !busy);
   function go(next: string, action = "") {
     if (busy || (dirty && !confirm("¿Descartar los cambios sin guardar?"))) return;
-    select(next); edit(action); fail(""); set({}); preview(false); secret(""); again(""); notify(false);
+    setAutoOpen(false); select(next); edit(action); fail(""); set({}); preview(false); secret(""); again(""); notify(false);
   }
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -99,7 +101,7 @@ export function Detail({ p, self, games, factions, initialTab }: {
     <dl><dt>Cuenta</dt><dd>{p.isActive ? "Activa" : "Desactivada"}</dd>
       <dt>Contraseña local</dt><dd>{p.local ? "Configurada" : "Sin configurar"}</dd>
       <dt>Google</dt><dd>{p.google ? "Vinculado" : "Sin vincular"}</dd>
-      <dt>Última conexión</dt><dd>{p.lastLoginAt ? formatClubDateTime(p.lastLoginAt,{ dateStyle:"medium", timeStyle:"short" }) : "Sin registrar"}</dd>
+      <dt>Último inicio de sesión</dt><dd>{p.lastLoginAt ? formatClubDateTime(p.lastLoginAt,{ dateStyle:"medium", timeStyle:"short" }) : "Sin registrar"}</dd>
       <dt>Creación</dt><dd>{date(p.createdAt)}</dd></dl>
     {tab === "resumen" ? <button className="btn" onClick={() => go("acceso")}>{canActivate(p) ? "Activar contraseña" : "Gestionar acceso"}</button> :
       <div className="tools">{button("email","Modificar correo de acceso")}{button("password","Cambiar contraseña")}</div>}
@@ -107,12 +109,23 @@ export function Detail({ p, self, games, factions, initialTab }: {
   const admin = <section className="card space-y-3">
     <h2>Datos administrativos</h2>
     {!p.hasRecord ? <p>Sin ficha censal.</p> : <dl>
-      <dt>N.º reutilizable</dt><dd>{p.memberNumber || "Sin asignar"}</dd>
       <dt>Nombre</dt><dd>{p.firstName}</dd><dt>Apellidos</dt><dd>{p.lastName}</dd>
-      <dt>Fecha de alta</dt><dd>{date(p.membershipSince)}</dd><dt>Fecha de baja</dt><dd>{date(p.membershipUntil)}</dd>
     </dl>}
     <p>ID permanente · {p.id}</p>
     {p.hasRecord && button("datos","Editar datos administrativos")}
+  </section>;
+  const latest = periods.find(m => !m.voided);
+  const membership = !p.system && <section className="card space-y-3">
+    <h2>Membresía</h2>
+    <p>{numbered(p) ? "Socio vigente" : p.former ? "Antiguo socio" : "Sin membresía vigente"}</p>
+    {p.issue && <p role="alert">{p.issue}</p>}
+    {latest && <dl>
+      <dt>{latest.ended ? "Último número" : "N.º reutilizable"}</dt><dd>{latest.memberNumber}</dd>
+      <dt>Alta</dt><dd>{!latest.started ? "No consta" : latest.legacy ?
+        formatClubDateTime(latest.started,{month:"long",year:"numeric"}) : date(latest.started)}</dd>
+      {latest.ended && <><dt>Baja</dt><dd>{date(latest.ended)}</dd></>}
+    </dl>}
+    <button className="btn" onClick={() => go("membresia")}>Gestionar membresía</button>
   </section>;
   const profile = <section className="card space-y-3">
     <h2>Perfil público</h2>
@@ -121,7 +134,7 @@ export function Detail({ p, self, games, factions, initialTab }: {
       <p className="whitespace-pre-line">{p.descripcion || "Sin descripción"}</p>
       <p>Juegos · {games.join(", ") || "—"}</p><p>Facciones · {factions.join(", ") || "—"}</p>
     </>}
-    <div className="tools">{button("perfil","Editar perfil")}{p.isActive && <a className="link" href={"/sobre-nosotros/tablon-de-socios/" + p.id}>Ver en el tablón ↗</a>}</div>
+    <div className="tools">{button("perfil","Editar perfil")}{p.isActive && numbered(p) && <a className="link" href={"/sobre-nosotros/tablon-de-socios/" + p.id}>Ver en el tablón ↗</a>}</div>
   </section>;
   const contact = <section className="card space-y-3"><h2>Correos</h2><Emails p={p} />
     <p className="muted">Contacto para comunicaciones del club. Acceso para iniciar sesión y activar la contraseña.</p>
@@ -130,7 +143,7 @@ export function Detail({ p, self, games, factions, initialTab }: {
   return <main className="people space-y-5">
     <a className="link" href={base}>← Volver a Gestión de usuarios</a>
     <header className="card bar"><div role="heading" aria-level={1}><Identity p={p} large /></div>
-      <div><div className="number text-2xl">{p.system ? "Sistema" : numbered(p) ? "Socio n.º " + p.memberNumber.padStart(3,"0") : "Sin número de socio"}</div>
+      <div><div className="number text-2xl">{p.system ? "Sistema" : numbered(p) ? "Socio n.º " + p.memberNumber.padStart(3,"0") : p.former ? "Antiguo socio" : "Sin número de socio"}</div>
         <div>{p.isActive ? "● Cuenta activa" : "Cuenta desactivada"}</div></div>
     </header>
     {p.system && <p>Cuenta del sistema protegida. Solo consulta.</p>}
@@ -155,7 +168,7 @@ export function Detail({ p, self, games, factions, initialTab }: {
           <label className="block">Confirmar contraseña<input className="block w-full" type="password" autoComplete="new-password" minLength={8} required value={repeat} onChange={e => again(e.target.value)} /></label>
         </>}
         {editing === "roles" && <>
-          {["redactor","junta","admin"].map(k => <label key={k} className="block"><input type="checkbox" disabled={self && k !== "redactor" && !original[k]} checked={!!fields[k]} onChange={e => set({ ...draft,[k]:e.target.checked })} /> {labels[k]}</label>)}
+          {["redactor","junta","admin"].map(k => <label key={k} className="block"><input type="checkbox" disabled={!original[k] && ((self && k !== "redactor") || (k === "junta" && (!numbered(p) || !!p.issue)))} checked={!!fields[k]} onChange={e => set({ ...draft,[k]:e.target.checked })} /> {labels[k]}</label>)}
           {input("etiquetas")}
         </>}
       </>}
@@ -170,7 +183,8 @@ export function Detail({ p, self, games, factions, initialTab }: {
         <button className="btn btn-accent" disabled={!dirty || busy}>{busy ? "Guardando…" : review ? "Confirmar cambios" : "Revisar cambios"}</button>
       </div>
     </form> : <>
-      {tab === "resumen" && <><div className="panels">{admin}{access}{contact}{profile}</div><History id={p.id} preview /></>}
+      {tab === "resumen" && <><div className="panels">{membership}{access}{admin}{contact}{profile}</div><History id={p.id} preview /></>}
+      {tab === "membresia" && <Membership p={p} periods={periods} self={self} admin={isAdmin} open={autoOpen} />}
       {tab === "datos" && <div className="panels">{admin}{contact}</div>}
       {tab === "perfil" && profile}
       {tab === "historial" && <History id={p.id} />}

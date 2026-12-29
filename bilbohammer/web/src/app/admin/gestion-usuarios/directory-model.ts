@@ -14,6 +14,8 @@ export const metrics = {
 };
 export const quick = {
   "Cuentas web": metrics["Cuentas web"], Socios: numbered, Amigos: (p: Person) => role(p, "AMIGO"), Junta: (p: Person) => role(p, "JUNTA"),
+  "Antiguos socios": (p: Person) => p.former,
+  "Requiere revisión": (p: Person) => !!p.issue,
   "Sin contraseña local": metrics["Sin contraseña local"], Desactivadas: metrics.Desactivadas,
 };
 export const filters = {
@@ -51,7 +53,7 @@ export function results(rows: Person[], state: typeof initial) {
       case "Número": return p.memberNumber || "9999999999";
       case "ID": return p.id;
       case "Contacto": return p.contactEmail;
-      case "Última conexión": return p.lastLoginAt;
+      case "Último inicio de sesión": return p.lastLoginAt;
       default: return title(p);
     }
   };
@@ -61,8 +63,8 @@ export function results(rows: Person[], state: typeof initial) {
 
 export function csv(rows: Person[]) {
   const quote = (s: string) => '"' + (/^\s*[=+@-]/.test(s) ? "'" : "") + s.replace(/"/g, '""') + '"';
-  return [["ID","Nombre de perfil","Nick","Correo de acceso","Roles","Etiquetas","Activa","Última conexión","Miembro desde","Miembro hasta","Creación","Modificación"],
-    ...rows.map(p => [p.id,p.name,p.nick,p.email,p.roles,p.etiquetas,p.isActive ? "Sí" : "No",p.lastLoginAt,p.membershipSince,p.membershipUntil,p.createdAt,p.updatedAt])]
+  return [["ID","Nombre de perfil","Nick","Correo de acceso","Roles","Etiquetas","Activa","Último inicio de sesión","Creación","Modificación"],
+    ...rows.map(p => [p.id,p.name,p.nick,p.email,p.roles,p.etiquetas,p.isActive ? "Sí" : "No",p.lastLoginAt,p.createdAt,p.updatedAt])]
     .map(row => row.map(quote).join(";")).join("\r\n");
 }
 
@@ -70,7 +72,7 @@ export const labels: Record<string,string> = {
   name: "Nombre de perfil", nick: "Nick", email: "Correo de acceso", contactEmail: "Correo de contacto",
   firstName: "Nombre", lastName: "Apellidos", descripcion: "Descripción", etiquetas: "Etiquetas",
   roles: "Roles", admin: "Administración", junta: "Junta", redactor: "Redactor", isActive: "Cuenta activa",
-  passwordHash: "Contraseña", membershipSince: "Fecha de alta", membershipUntil: "Fecha de baja",
+  membership: "Membresía", passwordHash: "Contraseña", membershipSince: "Fecha de alta", membershipUntil: "Fecha de baja",
 };
 export const display = (v: unknown) => v === true || v === "true" ? "Sí" : v === false || v === "false" ? "No" : String(v ?? "") || "—";
 export type Changes = Record<string, string | boolean | null>;

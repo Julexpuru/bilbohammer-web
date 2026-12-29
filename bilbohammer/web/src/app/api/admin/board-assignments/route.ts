@@ -58,7 +58,7 @@ export async function PUT(request: Request) {
     }
 
     const member = await prisma.user.findFirst({
-      where: { id: numericId, isActive: true, roles: { has: Rol.JUNTA } },
+      where: { id: numericId, isActive: true, roles: { has: Rol.JUNTA }, memberships: { some: { ended: null, voided: false } } },
       select: {
         id: true,
         name: true,
@@ -100,7 +100,7 @@ export async function PUT(request: Request) {
   }
 
   const member = await prisma.user.findFirst({
-    where: { id: numericId, isActive: true, roles: { has: Rol.JUNTA } },
+    where: { id: numericId, isActive: true, roles: { has: Rol.JUNTA }, memberships: { some: { ended: null, voided: false } } },
     select: {
       id: true,
       name: true,

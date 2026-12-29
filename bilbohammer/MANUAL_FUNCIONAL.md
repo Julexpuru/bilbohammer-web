@@ -67,8 +67,10 @@ Este documento resume que muestra cada seccion de la web, que flujos hay impleme
 - Server component que carga datos del usuario (`prisma.user`) y los muestra con `Avatar`, roles, email, resumen de membresia y biografia.
 - `GamesSection` lista los juegos con iconos y facciones (mapeadas con `toUiId`). `EventsTabs` ensena los eventos que el usuario ha organizado o en los que aparece en rankings/highlights.
 - `ClientEditWrapper` (modal) permite editar:
-  - Nombre, nick, descripcion, fecha de alta (almacenada al primer dia del mes), avatar (subida directa a R2 + `/api/upload/avatar`), juegos marcados y facciones para W40K/AoS/TOW.
+  - Nombre, nick, descripción, avatar (subida directa a R2 + `/api/upload/avatar`), juegos marcados y facciones para W40K/AoS/TOW.
   - Las altas/bajas de juegos se sincronizan con `userGame` y las facciones con los enums Prisma correspondientes (`PATCH /api/me/profile`).
+
+El número vigente y el mes y año del alta actual se consultan en Mi perfil. La junta corrige las fechas desde la ficha administrativa.
 
 ### 3.2 Login, registro e invitaciones
 - `/login`: formulario credenciales + boton Google (NextAuth). Incluye enlace a `/register`.
@@ -97,7 +99,17 @@ Este documento resume que muestra cada seccion de la web, que flujos hay impleme
 - En Acceso y permisos se gestionan correo de acceso, contraseña, permisos adicionales, etiquetas y activación o desactivación de la cuenta. Desactivarla conserva el número, la actividad y las relaciones. Tener Google vinculado permite acceder sin contraseña local si la cuenta está activa.
 - Para socios activos del censo sin contraseña local, verificar el correo de acceso antes de generar el enlace individual. Es de un solo uso, caduca en 24 horas y sustituye al anterior. Compartir únicamente por el correo de acceso verificado. La generación no envía mensajes.
 - Edición masiva admite hasta 100 cuentas por lote. Permite revisar y deshacer los cambios de nombre de perfil, nick, etiquetas y permiso de redacción antes de guardar. La ficha y el directorio ofrecen historial individual y general.
-- El CSV permite exportar todas las cuentas o el resultado filtrado. Incluye correo de acceso y excluye número, nombre censal, apellidos y correo de contacto específico.
+- El CSV permite exportar todas las cuentas o el resultado filtrado. Incluye correo de acceso y excluye número, fechas de membresía, nombre censal, apellidos y correo de contacto específico.
+- Último inicio de sesión registra accesos correctos con Google o contraseña. «Sin registrar» indica que falta el dato. Mantener una sesión abierta no actualiza la fecha.
+
+#### Operaciones de membresía
+
+1. Junta o Administración abre «Alta de socio» y comprueba las coincidencias. Si existe una cuenta, abrir su ficha y elegir Membresía. «Nuevo usuario» crea una cuenta de amigo independiente del censo.
+2. Revisar nombre, apellidos, contacto y fecha. El alta manual de una cuenta nueva permite generar después un enlace individual desde Acceso y permisos. Una cuenta existente conserva su perfil, credenciales, actividad y estado de acceso.
+3. Revisar y confirmar el menor número positivo libre. Un cambio concurrente del número exige revisarlo de nuevo. El reingreso sigue la misma regla aunque esté libre el número anterior.
+4. «Tramitar baja» exige fecha. Motivo y observaciones son opcionales y privados. Evitar datos sensibles. Al confirmar se libera el número y se invalidan los enlaces de activación. La persona pasa a AMIGO, pierde JUNTA, conserva ADMIN y solo mantiene REDACTOR si se elige expresamente. La ficha y los periodos se conservan.
+5. En Membresía se revisan los periodos y movimientos. Se admiten fechas pasadas compatibles. Las fechas heredadas pueden ser imprecisas o desconocidas. Administración puede rectificar el número vigente y anular el último movimiento compatible. Anular una baja exige que el número siga disponible y no restituye permisos adicionales.
+6. Los cambios propios requieren a otro gestor. «Requiere revisión» señala discrepancias entre número, rol, baja y periodo. Una invitación antigua puede dar SOCIO sin número. Tras verificar la identidad, completar la incorporación desde la ficha. Ante datos contradictorios o posibles duplicados, revisar antes de registrar cambios.
   - Invitar por correo (`/api/admin/user-invitations`) con copia al portapapeles.
 
 ### 4.3 Gestion documental (`/admin/gestion-documental`)

@@ -33,6 +33,7 @@ export default async function Page() {
     where: { email: session.user.email },
     include: {
       accounts: true,
+      memberRecord: { select: { memberNumber: true } },
       games: {
         include: { game: true },
         orderBy: { game: { sortOrder: "asc" } },
@@ -49,13 +50,11 @@ export default async function Page() {
     );
   }
 
-  const _memberSinceRaw = (user as any).memberSince ?? (user as any).membershipSince ?? null;
-  const memberSinceText = _memberSinceRaw
-    ? new Date(_memberSinceRaw).toLocaleDateString("es-ES", { month: "long", year: "numeric" })
+  const memberSinceText = user.membershipSince
+    ? user.membershipSince.toLocaleDateString("es-ES", { month: "long", year: "numeric", timeZone: "Europe/Madrid" })
     : "—";
   const nickLabel = user.nick?.trim() || null;
   const displayName = getUserDisplayName(user, user.email) ?? user.email;
-  const memberSinceISO = user.membershipSince ? new Date(user.membershipSince).toISOString() : null;
   const description = user.descripcion ?? null;
   const oauthAvatarUrl = (user as any).oauthAvatarUrl ?? user.image ?? null;
 
@@ -136,7 +135,6 @@ export default async function Page() {
             email: user.email,
             name: user.nombre ?? user.name ?? null,
             nick: user.nick ?? null,
-            memberSince: memberSinceISO,
             description,
             avatarUrl: user.avatarUrl ?? null,
             games: uiGames,
@@ -177,10 +175,10 @@ export default async function Page() {
 
       <section className="rounded-xl border border-white/10 p-4 bg-slate-900/40">
         <h2 className="text-lg font-semibold mb-2">Descripción</h2>
-        <p className="text-sm opacity-80">
-          <strong>Socio desde:</strong>{" "}
-          {memberSinceText}
-        </p>
+        {user.memberRecord?.memberNumber && <p className="text-sm opacity-80">
+          <strong>Socio n.º {String(user.memberRecord.memberNumber).padStart(3,"0")}</strong>
+          {memberSinceText !== "—" && " · Socio desde " + memberSinceText}
+        </p>}
         <div className="mt-2 text-sm whitespace-pre-wrap opacity-90">{description || "Sin descripción."}</div>
       </section>
 

@@ -219,7 +219,45 @@ model PasswordActivation {
 }
 
 // ===== Modelos =====
+model MembershipPeriod {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  user         User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  memberNumber Int
+  started      DateTime? @db.Date
+  ended        DateTime? @db.Date
+  legacy       Boolean   @default(false)
+  voided       Boolean   @default(false)
+  reason       String?
+  note         String?
+  movements    MembershipMovement[]
+
+  @@index([userId, id])
+  @@index([memberNumber])
+}
+
+model MembershipMovement {
+  id          Int              @id @default(autoincrement())
+  requestId   String           @unique
+  periodId    Int
+  period      MembershipPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  actorId     Int
+  actor       User             @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action      String
+  recordedAt  DateTime         @default(now())
+  effective   DateTime?        @db.Date
+  priorDate   DateTime?        @db.Date
+  memberNumber Int
+  priorNumber Int?
+  detail      String?
+  removed     Rol[]
+
+  @@index([periodId, id])
+}
+
 model User {
+  memberships MembershipPeriod[]
+  membershipActions MembershipMovement[]
   memberRecord MemberRecord?
   passwordActivation PasswordActivation?
   id            Int       @id @default(autoincrement())

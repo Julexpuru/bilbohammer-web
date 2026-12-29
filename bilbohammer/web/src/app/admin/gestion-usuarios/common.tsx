@@ -14,6 +14,8 @@ export function Identity({ p, large = false }: { p: Person; large?: boolean }) {
       <strong className={large ? "text-2xl" : "text-base"}>{title(p)}</strong>
       <div className="muted text-sm">{p.nick && "@" + p.nick + " · "}ID {p.id}</div>
       <div className="flex flex-wrap gap-1 mt-1">
+        {p.former && <span className="tag">Antiguo socio</span>}
+        {p.issue && <span className="tag" title={p.issue}>Requiere revisión</span>}
         {p.system && <span className="tag">Sistema</span>}
         {p.roles.split(", ").filter(r => r && r !== "SOCIO").map(r => <span key={r} className="tag">{r}</span>)}
       </div>

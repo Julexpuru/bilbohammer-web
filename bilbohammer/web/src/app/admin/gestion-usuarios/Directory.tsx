@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { base, canActivate, csv, filters, initial, method, metrics, numbered, quick, results, title } from "./directory-model";
 import { Emails, History, Identity } from "./common";
+import { MovementForm, operation } from "./Membership";
 import { Batch } from "./Batch";
 import type { Person } from "./table-config";
 
@@ -17,6 +18,7 @@ function download(rows: Person[]) {
 
 export function Directory({ rows, actions }: { rows: Person[]; actions: ReactNode }) {
   const [state, set] = useState(initial);
+  const [adding, add] = useState(false);
   const [mode, show] = useState("list");
   const [menu, open] = useState("");
   const [advanced, expand] = useState(false);
@@ -50,9 +52,10 @@ export function Directory({ rows, actions }: { rows: Person[]; actions: ReactNod
   return <main className="people space-y-5">
     <header className="bar">
       <div><div className="caption">Administración del club</div><h1>Gestión de usuarios</h1></div>
-      <div className="tools">{mode === "list" ? actions : mode === "history" &&
+      <div className="tools">{mode === "list" ? <><button className="btn btn-accent" onClick={() => add(true)}>+ Alta de socio</button>{actions}</> : mode === "history" &&
         <button className="btn" onClick={() => show("list")}>← Directorio</button>}</div>
     </header>
+    {adding && <MovementForm rows={rows} action="join" close={() => add(false)} remember={remember} />}
     {mode === "history" ? <History /> : mode === "batch" ?
       <Batch rows={list} back={() => show("list")} remember={remember} /> : <>
       <div className="metrics grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -70,7 +73,7 @@ export function Directory({ rows, actions }: { rows: Person[]; actions: ReactNod
           {(q || count > 0 || scope !== initial.scope) && <button className="link" onClick={() => change(initial)}>Limpiar</button>}
         </div>
         <div className="tools shortcuts">
-          {(Object.keys(quick) as (keyof typeof quick)[]).map(key =>
+          {(Object.keys(quick) as (keyof typeof quick)[]).filter(key => key !== "Requiere revisión" || rows.some(p => p.issue)).map(key =>
             <button key={key} className="pill" aria-pressed={scope === key} onClick={() => change({ scope: key })}>
               {key === "Cuentas web" ? "Todos" : key}</button>)}
         </div>
@@ -110,6 +113,7 @@ export function Directory({ rows, actions }: { rows: Person[]; actions: ReactNod
               onClick={() => open(menu === p.id ? "" : p.id)}>•••</button>
             {menu === p.id && <nav className="tools col-span-full" onClick={remember}>
               <a className="btn" href={href}>Ver ficha</a>
+              {!p.system && <a className="btn" href={href + "?tab=movimiento"}>{p.issue ? "Revisar membresía" : operation(p)}</a>}
               {!p.system && <a className="btn" href={href + "?tab=editar"}>Editar datos</a>}
               <a className="btn" href={href + "?tab=acceso"}>Gestionar acceso</a>
               {canActivate(p) && <a className="btn" href={href + "?tab=activar"}>Enlace de activación</a>}

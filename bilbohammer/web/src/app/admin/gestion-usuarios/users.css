@@ -44,6 +44,16 @@
 .people .batch > * { flex: 1 1 8rem; }
 .people .batch label { display: grid; gap: .3rem; }
 .people .batch .changed { background: var(--tint); outline: 2px solid var(--accent); border-radius: .5rem; }
+.people .movement {
+  background: var(--card); color: var(--text); border: 1px solid var(--hairline);
+  border-radius: 1rem; width: min(38rem, 94vw); max-height: 92dvh; padding: 1.25rem;
+  margin: auto; overscroll-behavior: contain;
+}
+.people .movement::backdrop { background: rgb(3 14 22 / 65%); }
+.people .movement label { display: block; min-width: 0; }
+.people .movement :is(input:not([type=checkbox]),textarea,select) { display: block; width: 100%; margin-top: .35rem; }
+.people .movement :is(input[readonly],textarea[readonly],select:disabled) { background: var(--tint); opacity: 1; }
+.people .movement .tools { justify-content: flex-end; }
 @media (max-width: 800px) {
   .people .panels, .people .roster { display: grid; grid-template-columns: minmax(0,1fr); gap: .8rem; }
   .people .roster { border: none; background: transparent; }

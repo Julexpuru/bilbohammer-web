@@ -4,7 +4,7 @@ import { POST as issue } from "@/app/api/admin/users/activation/route";
 import { POST as redeem } from "@/app/api/auth/activate/route";
 
 const fake = vi.hoisted(() => ({
-  auth: vi.fn(),
+  auth: vi.fn(), $queryRaw: vi.fn(),
   user: { findFirst: vi.fn(), updateMany: vi.fn() },
   passwordActivation: { findUnique: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
 }));

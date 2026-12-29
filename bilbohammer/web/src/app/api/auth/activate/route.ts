@@ -20,10 +20,11 @@ export async function POST(req: Request) {
   }
   const passwordHash = await bcrypt.hash(data.password, 12);
   const success = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${link.userId} FOR UPDATE`;
     const used = await tx.passwordActivation.deleteMany({ where: { digest, expiresAt: { gt: new Date() } } });
     if (used.count !== 1) return false;
     const changed = await tx.user.updateMany({
-      where: { id: link.userId, email: link.email, passwordHash: null, isActive: true, roles: { has: "SOCIO" }, memberRecord: { isNot: null } },
+      where: { id: link.userId, email: link.email, passwordHash: null, isActive: true, roles: { has: "SOCIO" }, memberRecord: { is: { memberNumber: { not: null } } } },
       data: { passwordHash },
     });
     return changed.count === 1;
