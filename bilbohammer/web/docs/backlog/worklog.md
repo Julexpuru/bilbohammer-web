@@ -4,6 +4,10 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-29
 
+- Cerrado el alcance inicial de BH-031. Las integraciones continúan en BH-032 a BH-037. Creada BH-038 para configurar SMTP en Render y comprobar la entrega de correo.
+
+- BH-031 · Primera versión publicada en `4f90163` y revisada por el usuario. Añadidos «Todos», revocación de roles propios y aviso cuando falta SMTP. Verificadas ambas configuraciones de correo con simulaciones, sin envíos reales.
+
 - BH-031 · Directorio y ficha individual implementados en local, con ambos correos, edición por lotes y consulta de historial. Probados los componentes con datos ficticios y los permisos de API con servicios simulados. Pendientes la revisión integrada y el despliegue autorizado, sin incluir BH-037.
 
 - BH-030 · Censo consolidado y contrastado en producción en `46af164`. Organizado el trabajo en BH-031 a BH-037. El siguiente paso es validar el diseño de Gestión de usuarios y la ficha individual. BH-037 queda pendiente de la junta.

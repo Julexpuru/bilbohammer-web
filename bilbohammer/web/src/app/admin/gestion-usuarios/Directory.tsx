@@ -42,9 +42,10 @@ export function Directory({ rows, actions }: { rows: Person[]; actions: ReactNod
     } catch {}
   }, []);
   const list = results(rows, state);
-  const pages = Math.ceil(list.length / size) || 1;
+  const pageSize = size || list.length || 1;
+  const pages = Math.ceil(list.length / pageSize) || 1;
   const page = Math.min(state.page, pages);
-  const visible = list.slice((page-1)*size,page*size);
+  const visible = list.slice((page-1)*pageSize,page*pageSize);
   const count = Object.values(state.filters).filter(Boolean).length;
   return <main className="people space-y-5">
     <header className="bar">
@@ -120,6 +121,7 @@ export function Directory({ rows, actions }: { rows: Person[]; actions: ReactNod
       <footer className="tools justify-end">
         <select aria-label="Resultados por página" value={size} onChange={e => change({ size: Number(e.target.value) })}>
           {[10,25,50,100].map(n => <option value={n} key={n}>{n} por página</option>)}
+          <option value={0}>Todos</option>
         </select>
         <button className="btn" disabled={page === 1} onClick={() => change({ page: page-1 })}>Anterior</button>
         {page} / {pages}

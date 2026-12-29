@@ -64,6 +64,8 @@ export function Detail({ p, self, games, factions, initialTab }: {
   };
   const fields = { ...original, ...draft };
   const changes = Object.fromEntries(Object.entries(draft).filter(([k,v]) => v !== original[k]));
+  const revoking = self && (changes.admin === false || changes.junta === false);
+  const leaving = revoking && !fields.admin && !fields.junta;
   const dirty = Object.keys(changes).length > 0 || !!password || !!repeat;
   useUnsaved(dirty && !busy);
   function go(next: string, action = "") {
@@ -79,7 +81,7 @@ export function Detail({ p, self, games, factions, initialTab }: {
     try {
       if (editing === "password") await post(p.id + "/password", { password, confirm: repeat });
       else await post("bulk-update", { updates: [update(p,changes)] });
-      window.location.replace(base + "/" + p.id + "?tab=" + tab + "&saved=1");
+      window.location.replace(leaving ? "/mi-perfil" : base + "/" + p.id + "?tab=" + tab + "&saved=1");
     } catch (err) { fail((err as Error).message); pending(false); }
   }
   function input(k: string, type = "text") {
@@ -153,10 +155,13 @@ export function Detail({ p, self, games, factions, initialTab }: {
           <label className="block">Confirmar contraseña<input className="block w-full" type="password" autoComplete="new-password" minLength={8} required value={repeat} onChange={e => again(e.target.value)} /></label>
         </>}
         {editing === "roles" && <>
-          {["redactor","junta","admin"].map(k => <label key={k} className="block"><input type="checkbox" disabled={self && k !== "redactor"} checked={!!fields[k]} onChange={e => set({ ...draft,[k]:e.target.checked })} /> {labels[k]}</label>)}
+          {["redactor","junta","admin"].map(k => <label key={k} className="block"><input type="checkbox" disabled={self && k !== "redactor" && !original[k]} checked={!!fields[k]} onChange={e => set({ ...draft,[k]:e.target.checked })} /> {labels[k]}</label>)}
           {input("etiquetas")}
         </>}
       </>}
+      {review && revoking && <p role="alert">{leaving
+        ? "Perderás el acceso a Gestión de usuarios. Tras guardar volverás a Mi perfil. Otra persona autorizada tendrá que devolverte los permisos."
+        : "Retirarás tus permisos de ese rol. Conservarás el acceso a Gestión de usuarios por tu otro rol."}</p>}
       {editing === "email" && <p>Comprueba el nuevo correo. Se anularán los enlaces de activación y se conservará la vinculación con Google. {p.shared && "También cambiará el correo de contacto."}</p>}
       {editing === "estado" && <p>Se {p.isActive ? "bloqueará" : "habilitará"} el acceso a la web. El censo, el número y la actividad se conservarán.</p>}
       {error && <p role="alert">{error}</p>}

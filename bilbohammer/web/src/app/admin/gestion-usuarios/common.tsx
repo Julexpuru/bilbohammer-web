@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { formatClubDateTime } from "@/lib/date-format";
 import { Avatar } from "@/components/profile/Avatar";
 import { display, labels, post, title } from "./directory-model";
@@ -35,7 +35,19 @@ export function Copy({ value, label }: { value: string; label: string }) {
     }}><span aria-live="polite">{status || "⧉"}</span></button>;
 }
 
+const MailAvailable = createContext(false);
+
+export function ClubMail({ available, children }: { available: boolean; children: React.ReactNode }) {
+  return <MailAvailable.Provider value={available}>
+    {!available && <p className="mb-4 text-sm text-[var(--muted)]">
+      El correo del club está sin configurar. Pulsa una dirección para abrir tu aplicación de correo o copia la dirección.
+    </p>}
+    {children}
+  </MailAvailable.Provider>;
+}
+
 function Compose({ p, label, email }: { p: Person; label: string; email: string }) {
+  const available = useContext(MailAvailable);
   const modal = useRef<HTMLDialogElement>(null);
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
@@ -55,6 +67,7 @@ function Compose({ p, label, email }: { p: Person; label: string; email: string 
       setText(""); setSubject(""); setStage("sent");
     } catch (e) { fail((e as Error).message); setStage("draft"); }
   }
+  if (!available) return null;
   return <>
     <button className="copy inline-flex items-center justify-center" aria-label={"Escribir a " + email} title="Escribir desde la web" onClick={() => modal.current?.showModal()}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">

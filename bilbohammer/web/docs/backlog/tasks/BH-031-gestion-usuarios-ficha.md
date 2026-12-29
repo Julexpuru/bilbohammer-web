@@ -1,6 +1,6 @@
 # BH-031 · Gestión de usuarios y ficha individual
 
-Estado: in_progress
+Estado: done
 Tipo: feature
 Prioridad: P1
 Área: admin
@@ -30,14 +30,18 @@ Partir de [BH-030](BH-030-conciliacion-socios.md). Revisar `src/app/admin/gestio
 
 Ver el [plan de Gestión de usuarios](../current.md#gestión-de-usuarios) para los criterios comunes de privacidad y validación.
 
-## Validación local
+## Validación
 
 - El directorio cuenta fichas numeradas y excluye las cuentas del sistema. Ambos correos permiten consulta, copia y redacción desde la web, con revisión individual y comprobación del destinatario en servidor. Si coinciden se muestran una vez.
 - La ficha permite corregir nombre, apellidos y contacto, editar el perfil y gestionar acceso, permisos adicionales y etiquetas. Los cambios de membresía y numeración quedan en BH-032. Los módulos futuros se incorporarán cuando estén disponibles.
 - Edición masiva de nombre de perfil, nick, etiquetas y permiso de redacción. Los lotes se confirman juntos, con un máximo de 100 cuentas. Los datos censales quedan fuera del CSV y sus valores no se copian al historial.
-- Pruebas con datos ficticios en Chrome a 375 y 1280 píxeles y pruebas automatizadas con servicios simulados. Quedan la revisión visual del usuario y la comprobación en un entorno autorizado con sesión real, base de datos y correo de prueba. Desplegar por separado de BH-037.
+- Pruebas con datos ficticios en Chrome a 375 y 1280 píxeles y pruebas automatizadas con servicios simulados. La primera versión se revisó en producción. La opción «Todos» muestra los resultados filtrados en una página, manteniendo el límite de escritura por lote.
+- Cada gestor puede retirar sus propios roles de Junta y Administración sin concederse otros nuevos. Si retira el último, se le advierte de la pérdida de acceso y se vuelve a Mi perfil tras guardar.
+- La redacción desde la web requiere SMTP. La configuración y la prueba de entrega quedan en [BH-038](BH-038-correo-smtp.md). Mientras tanto se ofrece abrir la aplicación de correo o copiar la dirección.
 
 ## Historial
+
+- 2026-12-29 · Primera publicación en Render verificada en `4f90163`. Cerrado el alcance inicial tras la revisión del usuario y las correcciones. Las integraciones pendientes se validarán en BH-032 a BH-037 según el [plan por módulos](../current.md#gestión-de-usuarios).
 
 - 2026-12-29 · Propuesta validada e implementada localmente. Sin migraciones propias ni publicación.
 

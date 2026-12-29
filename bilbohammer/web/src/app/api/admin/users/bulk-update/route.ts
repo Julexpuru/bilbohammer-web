@@ -54,8 +54,11 @@ export async function POST(request: Request) {
         if (isSystemAccount(current.email) || (patch.email && isSystemAccount(patch.email))) {
           throw new Conflict("Cuenta del sistema protegida.");
         }
-        if (adminId === userId && (patch.isActive === false || patch.admin !== undefined || patch.junta !== undefined)) {
-          throw new Conflict("No puedes desactivar tu cuenta ni cambiar tus propios permisos de gestión.");
+        if (adminId === userId && patch.isActive === false) {
+          throw new Conflict("No puedes desactivar tu propia cuenta.");
+        }
+        if (adminId === userId && (patch.admin === true || patch.junta === true)) {
+          throw new Conflict("No puedes concederte permisos de gestión.");
         }
         const { firstName, lastName, contactEmail, redactor, admin, junta, etiquetas, name, nick, ...account } = patch;
         const census = firstName !== undefined || lastName !== undefined || contactEmail !== undefined;

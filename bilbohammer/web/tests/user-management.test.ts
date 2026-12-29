@@ -117,3 +117,23 @@ it("conserva los roles censales y anula la activación cuando cambia el correo",
   expect(db.user.update.mock.calls[0][0].data).toMatchObject({ email:"otra@example.org", roles:["SOCIO","REDACTOR"] });
   expect(db.passwordActivation.deleteMany).toHaveBeenCalledWith({ where: { userId:8 } });
 });
+
+it.each([
+  [{ admin:false }, ["SOCIO","JUNTA"]],
+  [{ junta:false }, ["SOCIO","ADMIN"]],
+  [{ junta:false, admin:false }, ["SOCIO"]],
+])("permite revocar permisos propios y conserva los demás roles %j", async (changes, expected) => {
+  const roles = ["SOCIO","JUNTA","ADMIN"];
+  db.auth.mockResolvedValue({ user: { id:"8", roles } });
+  db.user.findUnique.mockResolvedValue({ ...person, roles });
+  expect((await POST(req(changes))).status).toBe(200);
+  expect(db.user.update.mock.calls[0][0].data.roles).toEqual(expected);
+});
+
+it("impide concederse permisos de gestión y desactivar la propia cuenta", async () => {
+  db.auth.mockResolvedValue({ user: { id:"8", roles:["JUNTA"] } });
+  db.user.findUnique.mockResolvedValue({ ...person, roles:["JUNTA"] });
+  expect((await POST(req({ admin:true, junta:false }))).status).toBe(409);
+  expect((await POST(req({ isActive:false }))).status).toBe(409);
+  expect(db.user.update).not.toHaveBeenCalled();
+});

@@ -1,4 +1,6 @@
 ﻿import { auth } from "@/auth";
+import { isMailConfigured } from "@/lib/mailer";
+import { ClubMail } from "./common";
 import { prisma } from "@/lib/prisma";
 import { extractRoles } from "@/lib/roles";
 import { UserManagementView } from "./UserManagementView";
@@ -23,5 +25,7 @@ export default async function GestionUsuariosPage() {
     orderBy: { id: "asc" },
   });
 
-  return <UserManagementView initialRows={serializeUsers(users).rows} />;
+  return <ClubMail available={isMailConfigured()}>
+    <UserManagementView initialRows={serializeUsers(users).rows} />
+  </ClubMail>;
 }
