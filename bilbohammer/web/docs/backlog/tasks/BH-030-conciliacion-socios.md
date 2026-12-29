@@ -1,6 +1,12 @@
 # BH-030 · Conciliar el censo vigente con las cuentas de la web
 
-Estado: revisión cerrada y simulación validada
+Estado: done
+
+## Cierre en producción
+
+- 2026-12-29 · Publicado en `main` y verificado en Render con el commit `46af164`. Se aplicó la migración, se simuló la carga con reversión y se contrastó el resultado tras confirmar la transacción.
+- Al cierre había 120 fichas numeradas y 141 cuentas. Las 75 altas nuevas quedaron sin contraseña local y sin envío automático. La activación individual está disponible. Queda por organizar su distribución y comprobar un primer uso real con un socio.
+- La importación se completó una sola vez. Para continuar, consultar [BH-031](BH-031-gestion-usuarios-ficha.md) y el [plan por módulos](../current.md#gestión-de-usuarios).
 
 ## Consolidación aprobada
 

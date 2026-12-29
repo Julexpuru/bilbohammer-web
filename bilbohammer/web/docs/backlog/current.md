@@ -4,6 +4,31 @@ Estado operativo actual del backlog.
 
 ## Foco actual
 
+### Gestión de usuarios
+
+Empezar por **BH-031** en una conversación nueva. La [consolidación del censo](tasks/BH-030-conciliacion-socios.md) está cerrada y verificada en producción. La primera entrega será una propuesta funcional y visual del listado y la ficha para validar antes de implementar.
+
+| Orden | Tarea | Prioridad | Estado |
+|---|---|---|---|
+| 1 | [BH-031 · Gestión de usuarios y ficha individual](tasks/BH-031-gestion-usuarios-ficha.md) | P1 | Siguiente |
+| 2 | [BH-032 · Altas, bajas, reingresos y numeración](tasks/BH-032-membresias.md) | P1 | Por abordar |
+| 3 | [BH-033 · Inventario y custodia de llaves](tasks/BH-033-registro-llaves.md) | P2 | Por abordar |
+| 4 | [BH-034 · Gestión de vitrinas y lista de espera](tasks/BH-034-gestion-vitrinas.md) | P1 | Por abordar |
+| 5 | [BH-035 · Estado manual de cuotas](tasks/BH-035-estado-cuotas.md) | P2 | Por abordar |
+| 6 | [BH-036 · Avisos y régimen disciplinario](tasks/BH-036-avisos-sanciones.md) | P2 | Por abordar |
+| 7 | [BH-037 · Invitaciones, formulario y aceptación documental](tasks/BH-037-incorporaciones.md) | P2 | Pendiente de la junta |
+
+El orden es orientativo. Vitrinas tiene prioridad alta y puede avanzar en paralelo con llaves. La gestión de la cola existente es independiente de la aprobación del formulario.
+
+**Criterios comunes**
+
+- Trabajar cada bloque en una conversación propia. Revisar la implementación y las dependencias, proponer el flujo y las vistas y validar con el usuario. Tras implementar, probar, documentar y comprobar el despliegue cuando esté autorizado.
+- Mantener separados el ID permanente de la cuenta, el número de socio reutilizable y el estado de acceso. Usar la ficha privada para datos administrativos y preservar el nombre de perfil y el nick.
+- Antes de guardar nuevos datos, acordar finalidad, origen, acceso por cargo y conservación. Revisar permisos en servidor, historial y exportación. Usar ejemplos ficticios. Excluir teléfonos y evitar copias del censo en el repositorio.
+- Mantener aparte los cambios locales de invitaciones, incluida su migración, hasta que la junta valide BH-037.
+
+### Otros frentes
+
 - `BH-024 - Path to Glory: Blighted Wilds`: análisis funcional de las bases y del roster de ejemplo, con reglas, visibilidad y aprobación pendientes de concretar con el usuario.
 - `BH-023 - formatos de evento`: definir variantes por tipo y juego, manteniendo General por defecto y preparando Paladín y Path to Glory: Blighted Wilds.
 - `BH-022 - eventos narrativos`: primera versión en desarrollo; revisar el resultado y validar antes de decidir los siguientes detalles del mapa y de la campaña.

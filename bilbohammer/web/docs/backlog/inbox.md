@@ -10,6 +10,8 @@ Captura rapida de ideas todavia no refinadas.
 
 ## Entradas
 
+- 2026-12-29 · Las propuestas del 28 de diciembre sobre el censo, la ficha, los recursos y las incorporaciones se han trasladado a [BH-031 a BH-037](current.md#gestión-de-usuarios). BH-030 queda cerrada.
+
 - 2026-12-28 · Vitrinas, prioridad próxima. Integrar la lista de espera existente. Cuando se valide el futuro formulario, solicitar vitrina deberá añadir a la persona a la cola una sola vez, respetando los turnos existentes. La asignación efectiva se registrará por separado.
 - 2026-12-28 · Conciliación del censo vigente y criterios de incorporación recogidos en BH-030. Los cambios de invitaciones y la automatización del alta quedan pendientes de la junta.
 
