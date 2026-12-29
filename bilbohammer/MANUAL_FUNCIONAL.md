@@ -110,7 +110,7 @@ El número vigente y el mes y año del alta actual se consultan en Mi perfil. La
 4. «Tramitar baja» exige fecha. Motivo y observaciones son opcionales y privados. Evitar datos sensibles. Al confirmar se libera el número y se invalidan los enlaces de activación. La persona pasa a AMIGO, pierde JUNTA, conserva ADMIN y solo mantiene REDACTOR si se elige expresamente. La ficha y los periodos se conservan.
 5. En Membresía se revisan los periodos y movimientos. Se admiten fechas pasadas compatibles. Las fechas heredadas pueden ser imprecisas o desconocidas. Administración puede rectificar el número vigente y anular el último movimiento compatible. Anular una baja exige que el número siga disponible y no restituye permisos adicionales.
 6. Los cambios propios requieren a otro gestor. «Requiere revisión» señala discrepancias entre número, rol, baja y periodo. Una invitación antigua puede dar SOCIO sin número. Tras verificar la identidad, completar la incorporación desde la ficha. Ante datos contradictorios o posibles duplicados, revisar antes de registrar cambios.
-  - Invitar por correo (`/api/admin/user-invitations`) con copia al portapapeles.
+  - En «Invitar», «Amigo» permite copiar el enlace público reutilizable a `/register`. No genera una invitación ni requiere correo previo. «Socio» conserva el enlace de un solo uso vinculado al correo. Se comparte en privado y la junta completa la ficha censal tras el registro.
 
 ### 4.3 Gestion documental (`/admin/gestion-documental`)
 - Vista protegida para junta/admin que por ahora solo muestra un mensaje informando que los flujos de actas y archivos internos se definiran mas adelante.

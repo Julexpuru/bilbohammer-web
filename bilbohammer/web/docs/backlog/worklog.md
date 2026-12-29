@@ -4,7 +4,9 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-30
 
-- BH-032 · Altas, bajas, reingresos, periodos y último inicio de sesión en la rama local `bh-032`. Validación con cuentas ficticias, PostgreSQL aislado y Chrome. BH-037 permanece aparte. Pendientes autorización de despliegue y validación personal.
+- Gestión de usuarios · «Invitar» permite copiar el registro público de amigos junto a la invitación nominal de socios. El formulario de incorporación sigue pendiente en BH-037.
+
+- BH-032 · Altas, bajas, reingresos, periodos y último inicio de sesión en la rama local `bh-032`. Validación con cuentas ficticias, PostgreSQL aislado y Chrome. BH-037 permanece aparte. Publicada en Render con `8ff4847`. Censo verificado sin discrepancias. Pendiente revisión personal antes del cierre y de BH-033.
 
 ## 2026-12-29
 

@@ -110,6 +110,37 @@ function RolesDropdown({ value, onChange }: { value: string | undefined; onChang
   );
 }
 
+function FriendRegistrationLink() {
+  const input = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState("");
+  const url = new URL("/register", window.location.origin).href;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus("Enlace copiado.");
+    } catch {
+      input.current?.focus();
+      input.current?.select();
+      setStatus("Copia manualmente el enlace seleccionado.");
+    }
+  }
+
+  return (
+    <section className="space-y-2 rounded-xl border border-[var(--hairline)] bg-[var(--card-muted)] p-4">
+      <h3 className="font-semibold">Amigo · Registro público</h3>
+      <p className="text-sm text-[var(--muted)]">
+        Comparte este enlace con quien quieras. Crea una cuenta de amigo sin número ni permisos de socio.
+      </p>
+      <input ref={input} aria-label="Enlace de registro para amigos" readOnly value={url}
+        onFocus={event => event.target.select()}
+        className="w-full rounded-xl border border-[var(--hairline)] bg-[var(--card)] px-3 py-2 text-sm" />
+      <button type="button" className="btn btn-accent w-full" onClick={copy}>Copiar enlace de registro</button>
+      <p role="status" className="text-sm">{status}</p>
+    </section>
+  );
+}
+
 export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
   const [newUserOpen, setNewUserOpen] = useState(false);
   const [newUserForm, setNewUserForm] = useState<NewUserFormState>(createEmptyNewUserForm());
@@ -201,7 +232,7 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
       event.preventDefault();
       const targetEmail = inviteEmail.trim();
       if (!targetEmail) {
-        setInviteError("Introduce un correo valido.");
+        setInviteError("Introduce un correo válido.");
         return;
       }
       setInviteLoading(true);
@@ -257,7 +288,7 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
       setInviteCopied(true);
       setTimeout(() => setInviteCopied(false), 2000);
     } catch {
-      setInviteError("No se pudo copiar el enlace. Copialo manualmente.");
+      setInviteError("No se pudo copiar el enlace. Cópialo manualmente.");
     }
   }, [inviteResult]);
 
@@ -271,7 +302,7 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
   return <>
     <Directory rows={initialRows} actions={<>
       <button type="button" className="btn" onClick={handleOpenNewUser}>+ Nuevo usuario</button>
-      <button type="button" className="btn" onClick={handleOpenInvite}>Invitar con correo</button>
+      <button type="button" className="btn" onClick={handleOpenInvite}>Invitar</button>
     </>} />
       {newUserOpen && (
         <div
@@ -392,19 +423,20 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
           onClick={handleCloseInvite}
         >
           <div
-            className="relative w-full max-w-lg rounded-2xl border border-[var(--hairline)] bg-[var(--card)] shadow-2xl"
+            className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--hairline)] bg-[var(--card)] shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <header className="flex items-center justify-between border-b border-[var(--hairline)] px-6 py-4">
               <div>
                 <p className="text-xs uppercase tracking-[0.3em] text-[var(--muted)]">Invitaciones</p>
-                <h2 className="text-lg font-semibold text-[var(--text)]">Generar enlace por correo</h2>
+                <h2 className="text-lg font-semibold text-[var(--text)]">{inviteResult ? "Invitación de socio" : "Invitar a Bilbohammer"}</h2>
               </div>
               <button type="button" className="btn" onClick={handleCloseInvite}>
                 Cerrar
               </button>
             </header>
             <div className="space-y-4 px-6 py-5">
+              {!inviteResult && <FriendRegistrationLink />}
               {inviteResult ? (
                 <div className="space-y-4">
                   <div className="rounded-xl border border-[var(--hairline)] bg-[var(--card-muted)] p-4">
@@ -414,7 +446,7 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
                     <p className="mt-1 text-sm text-[var(--muted)]">
                       {inviteResult.message ??
                         (inviteResult.status === "pending"
-                          ? "Ese correo ya tenia un formulario sin usar. Reutiliza el mismo enlace."
+                          ? "Ese correo ya tenía un formulario sin usar. Reutiliza el mismo enlace."
                           : "Comparte este enlace con la persona invitada. Deja de funcionar en cuanto complete el registro.")}
                     </p>
                     <p className="mt-2 text-xs text-[var(--muted)]">
@@ -439,7 +471,7 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
                       </button>
                     </div>
                     <p className="text-xs text-[var(--muted)]">
-                      Si el navegador no permite copiar automaticamente, selecciona y copia el enlace manualmente.
+                      Si el navegador no permite copiar automáticamente, selecciona y copia el enlace manualmente.
                     </p>
                   </div>
                   {inviteError && <p className="text-sm text-red-400">{inviteError}</p>}
@@ -454,12 +486,13 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
                 </div>
               ) : (
                 <form onSubmit={handleInviteSubmit} className="space-y-4">
+                  <h3 className="font-semibold">Socio · Invitación vinculada al correo</h3>
                   <div className="space-y-2">
-                    <label className="text-sm font-semibold text-[var(--text)]">Correo del invitado</label>
+                    <label htmlFor="invite-email" className="text-sm font-semibold text-[var(--text)]">Correo del invitado</label>
                     <input
                       type="email"
                       required
-                      autoFocus
+                      id="invite-email"
                       value={inviteEmail}
                       onChange={(event) => setInviteEmail(event.target.value)}
                       className="w-full rounded-xl border border-[var(--hairline)] bg-transparent px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
@@ -467,7 +500,7 @@ export function UserManagementView({ initialRows }: { initialRows: Person[] }) {
                       disabled={inviteLoading}
                     />
                     <p className="text-xs text-[var(--muted)]">
-                      Se generara un enlace unico para ese correo. Si ya existe uno pendiente, se mostrara el mismo.
+                      Enlace de un solo uso. Compártelo en privado. Tras el registro, completa el alta en la ficha para asignar el número.
                     </p>
                   </div>
                   {inviteError && <p className="text-sm text-red-400">{inviteError}</p>}
