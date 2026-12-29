@@ -221,6 +221,7 @@ export async function POST(request: Request) {
 
       const updated = await tx.user.update({
         where: { id: userId },
+        include: { memberRecord: true },
         data,
       });
 

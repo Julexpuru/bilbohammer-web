@@ -756,7 +756,8 @@ export function UserManagementView({ columns, initialRows }: Props) {
       alert("No hay datos para exportar.");
       return;
     }
-    const exportableColumns = columns.filter((column) => column.type !== "button" && column.type !== "image");
+    const privateFields = new Set(["memberNumber", "firstName", "lastName", "contactEmail"]);
+    const exportableColumns = columns.filter((column) => !privateFields.has(column.key) && column.type !== "button" && column.type !== "image");
     if (exportableColumns.length === 0) {
       alert("No hay columnas exportables.");
       return;
@@ -1171,6 +1172,10 @@ export function UserManagementView({ columns, initialRows }: Props) {
     return entries.filter(({ row }) => {
       const haystack = [
         row.id,
+        row.memberNumber,
+        row.firstName,
+        row.lastName,
+        row.contactEmail,
         row.name,
         row.nick,
         row.email,
@@ -1302,7 +1307,7 @@ export function UserManagementView({ columns, initialRows }: Props) {
           type="search"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Buscar por nombre, nick, email o rol"
+          placeholder="Buscar por nº de socio, nombre, apellidos, nick, correo o rol"
           className="min-w-[220px] flex-1 rounded-lg border border-[var(--hairline)] bg-[var(--card-muted)] px-3 py-2 text-sm focus:border-[var(--accent)] focus:outline-none"
           aria-label="Filtrar usuarios"
         />
@@ -1564,6 +1569,7 @@ export function UserManagementView({ columns, initialRows }: Props) {
                             <td key={column.key} className={cellClasses} style={style}>
                               <input
                                 value={value}
+                                readOnly={!MUTABLE_COLUMNS.has(column.key)}
                                 onChange={(event) => handleCellChange(row, column.key, event.target.value, index)}
                                 className="w-full rounded-lg border border-[var(--hairline)] bg-transparent px-2 py-1 text-sm"
                               />
@@ -1707,6 +1713,7 @@ export function UserManagementView({ columns, initialRows }: Props) {
                 Cerrar
               </button>
             </header>
+            <ActivationLink key={passwordTarget.id} userId={Number(passwordTarget.id)} />
             <form onSubmit={handlePasswordSubmit} className="space-y-5 px-6 py-5">
               {passwordError && (
                 <div className="rounded-2xl border border-red-500 bg-red-500/10 px-4 py-2 text-sm text-red-100">
@@ -2110,5 +2117,35 @@ export type { ColumnConfig } from "./table-config";
 
 
 
+
+function ActivationLink({ userId }: { userId: number }) {
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function generate() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/users/activation", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.token) throw new Error(data.error || "No se pudo generar el enlace.");
+      setUrl(window.location.origin + "/register/activar#" + data.token);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Error al generar el enlace.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section className="space-y-2 px-6 pt-4 text-sm">
+    <p>Para socios sin contraseña local. Cada enlace sustituye al anterior y caduca en 24 horas.</p>
+    {url ? <>
+      <p>Envíalo únicamente al correo de acceso indicado arriba. Solo se puede usar una vez.</p>
+      <input className="w-full rounded bg-transparent p-2" aria-label="Enlace de activación" readOnly value={url} onFocus={e => e.target.select()} />
+    </> : <button type="button" className="btn" disabled={busy} onClick={generate}>Generar enlace de activación</button>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}
 
 

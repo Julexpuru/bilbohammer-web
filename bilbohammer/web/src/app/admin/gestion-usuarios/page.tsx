@@ -19,6 +19,7 @@ export default async function GestionUsuariosPage() {
   }
 
   const users = await prisma.user.findMany({
+    include: { memberRecord: true },
     orderBy: { id: "asc" },
   });
 

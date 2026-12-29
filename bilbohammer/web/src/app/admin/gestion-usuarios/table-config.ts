@@ -24,9 +24,13 @@ export const HIDDEN_COLUMNS = new Set([
 
 export const COLUMN_LABELS: Record<string, string> = {
   image: "Imagen",
-  name: "Nombre",
+  name: "Nombre de perfil",
+  memberNumber: "Nº socio",
+  firstName: "Nombre del socio",
+  lastName: "Apellidos",
+  contactEmail: "Correo de contacto",
   nick: "Nick",
-  email: "Email",
+  email: "Correo de acceso",
   descripcion: "Descripción",
   roles: "Roles",
   etiquetas: "Etiquetas",
@@ -46,6 +50,10 @@ export const COLUMN_WIDTHS: Record<string, number> = {
   image: 108,
   name: 132,
   nick: 132,
+  memberNumber: 104,
+  firstName: 180,
+  lastName: 230,
+  contactEmail: 245,
   email: 210,
   roles: 164,
   etiquetas: 220,
@@ -72,6 +80,10 @@ export const PRIORITY_ORDER = [
   "id",
   "image",
   "name",
+  "memberNumber",
+  "firstName",
+  "lastName",
+  "contactEmail",
   "nick",
   "email",
   "roles",
@@ -104,7 +116,19 @@ export function serializeUsers(users: Array<RawUserRow>) {
   const visibleKeys = new Set<string>();
   const rows: PreparedRow[] = users.map((user) => {
     const row: PreparedRow = {};
+    const record = user.memberRecord as { memberNumber: number | null; firstName: string; lastName: string; contactEmail: string | null } | null;
+    if (record) {
+      row.memberNumber = String(record.memberNumber ?? "");
+      row.firstName = record.firstName;
+      row.lastName = record.lastName;
+      row.contactEmail = record.contactEmail || String(user.email ?? "");
+    }
     for (const [key, value] of Object.entries(user)) {
+      if (key === "memberRecord" || key === "passwordActivation") continue;
+      if (key === "passwordHash") {
+        visibleKeys.add(key);
+        continue;
+      }
       if (Array.isArray(value)) {
         row[key] = value
           .map((item) => String(item ?? ""))

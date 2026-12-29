@@ -1,10 +1,15 @@
 ﻿import { NextResponse } from "next/server";
 import { Rol } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { extractRoles } from "@/lib/roles";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
+  const session = await auth();
+  if (!session?.user) return NextResponse.json({ results: [] }, { status: 401 });
+  const canSeeEmail = extractRoles(session).some(role => role === "ADMIN" || role === "JUNTA");
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get("q") ?? "").trim();
   const roleFilter = (searchParams.get("role") ?? "").trim().toLowerCase();
@@ -27,7 +32,7 @@ export async function GET(request: Request) {
           { name: { contains: query, mode: "insensitive" } },
           { nombre: { contains: query, mode: "insensitive" } },
           { nick: { contains: query, mode: "insensitive" } },
-          { email: { contains: query, mode: "insensitive" } },
+          ...(canSeeEmail ? [{ email: { contains: query, mode: "insensitive" as const } }] : []),
         ],
       },
       select: {
@@ -35,7 +40,7 @@ export async function GET(request: Request) {
         name: true,
         nombre: true,
         nick: true,
-        email: true,
+        email: canSeeEmail,
       },
       orderBy: [{ nick: "asc" }, { name: "asc" }, { nombre: "asc" }],
       take: 10,
@@ -45,9 +50,9 @@ export async function GET(request: Request) {
       id: String(member.id),
       // El alias se devuelve por separado para que los selectores puedan
       // priorizarlo visualmente sin ocultar el nombre real de la persona.
-      name: member.name?.trim() || member.nombre?.trim() || member.email,
+      name: member.name?.trim() || member.nombre?.trim() || member.nick || `Socio ${member.id}`,
       nick: member.nick,
-      email: member.email,
+      email: canSeeEmail ? member.email : "",
     }));
 
     return NextResponse.json({ results });

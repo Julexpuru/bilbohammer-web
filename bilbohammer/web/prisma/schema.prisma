@@ -200,8 +200,28 @@ model NewsArticle {
   @@index([date])
 }
 
+// Datos administrativos. No incluirlos en perfiles ni en búsquedas públicas.
+model MemberRecord {
+  userId       Int     @id
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberNumber Int?    @unique
+  firstName    String
+  lastName     String
+  contactEmail String?
+}
+
+model PasswordActivation {
+  userId    Int      @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  digest    String   @unique
+  expiresAt DateTime
+  email     String
+}
+
 // ===== Modelos =====
 model User {
+  memberRecord MemberRecord?
+  passwordActivation PasswordActivation?
   id            Int       @id @default(autoincrement())
   // Campos esperados por NextAuth
   name          String?

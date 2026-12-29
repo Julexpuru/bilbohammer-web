@@ -82,7 +82,9 @@ export default async function MemberProfilePage({ params }: { params: { memberId
             size={112}
           />
           <div className="space-y-2">
-            <p className="text-sm text-[var(--muted)]">{member.email}</p>
+            {(roles.includes("ADMIN") || roles.includes("JUNTA") || String(session.user.id) === String(member.id)) && (
+              <p className="text-sm text-[var(--muted)]">{member.email}</p>
+            )}
             <h1 className="text-3xl font-semibold">{displayName}</h1>
             <RolePills roles={roleBadges} />
             {memberSince && <p className="text-sm text-[var(--muted)]">En el club desde {memberSince}</p>}

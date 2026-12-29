@@ -2,6 +2,16 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2026-12-29
+
+- BH-030 · Revisión y simulación del censo completadas. Se separan las fichas administrativas de los perfiles, con consulta restringida y activación individual sin contraseña predeterminada. El cambio del flujo de invitación sigue pendiente de validación.
+
+## 2026-12-28
+
+- BH-030 · Delimitada la revisión del censo vigente antes de cualquier escritura. Separadas las decisiones de la junta sobre futuras altas y la gestión de vitrinas. Sin datos personales en el backlog.
+
+- Gestión de usuarios incorpora enlaces genéricos de un solo uso para socio o amigo con caducidad de 24 horas. Aplicar la migración `20261228120000_generic_user_invites` antes de habilitarlos. El rediseño de la ficha de socio queda en la bandeja de entrada hasta revisar el catálogo de datos.
+
 ## 2026-12-27
 
 - Las tablas competitivas ordenan las fechas por instante de juego y alta, los marcadores y porcentajes por su valor numérico y los enlaces por nombre. Gestión de usuarios interpreta fechas solo en sus columnas de fecha. El historial narrativo permite alternar el sentido de la fecha sin modificar el orden de cálculo de las consecuencias.
