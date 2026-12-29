@@ -1,6 +1,7 @@
 import { randomBytes, createHash } from "node:crypto";
 import { auth } from "@/lib/auth";
 import { extractRoles } from "@/lib/roles";
+import { isSystemAccount } from "@/constants/system-users";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(req: Request) {
@@ -11,10 +12,13 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   if (!Number.isSafeInteger(body?.userId)) return Response.json({ error: "Usuario incorrecto." }, { status: 400 });
   const user = await prisma.user.findFirst({
-    where: { id: body.userId, isActive: true, roles: { has: "SOCIO" }, passwordHash: null, memberRecord: { isNot: null } },
+    where: { id: body.userId, isActive: true, roles: { has: "SOCIO" }, passwordHash: null, memberRecord: { is: { memberNumber: { not: null } } } },
     select: { id: true, email: true },
   });
-  if (!user) return Response.json({ error: "Se necesita un socio activo del censo sin contraseña local." }, { status: 409 });
+  if (!user || isSystemAccount(user.email)) return Response.json({ error: "Se necesita un socio activo del censo sin contraseña local." }, { status: 409 });
+  if (body.email !== undefined && body.email !== user.email) {
+    return Response.json({ error: "El correo ha cambiado. Recarga la ficha." }, { status: 409 });
+  }
   const token = randomBytes(32).toString("hex");
   const data = {
     digest: createHash("sha256").update(token).digest("hex"),

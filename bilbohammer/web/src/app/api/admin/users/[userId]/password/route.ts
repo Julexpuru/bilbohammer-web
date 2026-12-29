@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { isSystemAccount } from "@/constants/system-users";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import type { Session } from "next-auth";
@@ -62,13 +63,14 @@ export async function POST(request: Request, { params }: { params: { userId: str
 
   const target = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true },
+    select: { id: true, email: true },
   });
 
   if (!target) {
     return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
   }
 
+  if (isSystemAccount(target.email)) return NextResponse.json({ error: "Cuenta protegida." }, { status: 403 });
   const passwordHash = await bcrypt.hash(password, 12);
   const adminIdRaw = Number.parseInt(String(session.user.id ?? ""), 10);
   const adminId = Number.isFinite(adminIdRaw) ? adminIdRaw : null;
@@ -81,6 +83,7 @@ export async function POST(request: Request, { params }: { params: { userId: str
       data: { passwordHash },
     });
 
+    await tx.passwordActivation.deleteMany({ where: { userId } });
     await tx.userChangeLog.create({
       data: {
         userId,

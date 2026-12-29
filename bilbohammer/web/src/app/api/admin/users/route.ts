@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { isSystemAccount } from "@/constants/system-users";
 import { prisma } from "@/lib/prisma";
 import { serializeUsers } from "@/app/admin/gestion-usuarios/table-config";
 import { Prisma, Rol } from "@prisma/client";
@@ -123,6 +124,9 @@ export async function POST(request: Request) {
   }
 
   const normalizedEmail = rawEmail.toLowerCase();
+  if (isSystemAccount(normalizedEmail)) {
+    return NextResponse.json({ error: "Dirección reservada al sistema." }, { status: 403 });
+  }
   const nameValue = normalizeNullable(payload.name);
   const nickValue = normalizeNullable(payload.nick);
   const descripcion = normalizeNullable(payload.descripcion);

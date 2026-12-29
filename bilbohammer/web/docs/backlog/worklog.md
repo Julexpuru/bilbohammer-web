@@ -4,6 +4,8 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-29
 
+- BH-031 · Directorio y ficha individual implementados en local, con ambos correos, edición por lotes y consulta de historial. Probados los componentes con datos ficticios y los permisos de API con servicios simulados. Pendientes la revisión integrada y el despliegue autorizado, sin incluir BH-037.
+
 - BH-030 · Censo consolidado y contrastado en producción en `46af164`. Organizado el trabajo en BH-031 a BH-037. El siguiente paso es validar el diseño de Gestión de usuarios y la ficha individual. BH-037 queda pendiente de la junta.
 
 - BH-030 · Revisión y simulación del censo completadas. Se separan las fichas administrativas de los perfiles, con consulta restringida y activación individual sin contraseña predeterminada. El cambio del flujo de invitación sigue pendiente de validación.

@@ -1,6 +1,6 @@
 # BH-031 · Gestión de usuarios y ficha individual
 
-Estado: todo
+Estado: in_progress
 Tipo: feature
 Prioridad: P1
 Área: admin
@@ -18,11 +18,11 @@ Diseñar juntos el listado y la ficha en escritorio y móvil. Proponer indicador
 
 ## Criterios de aceptación
 
-- [ ] El recuento de socios distingue el censo vigente de las cuentas de la web. Usar la cuenta del sistema como prueba de que el rol SOCIO por sí solo no basta.
-- [ ] Buscar por número de socio, ID, nombre, apellidos, nick y correo. Al volver de la ficha se mantienen la búsqueda, los filtros y el orden.
-- [ ] Mostrar los dos correos con su finalidad y distinguir el número reutilizable del ID permanente. Acordar qué campos se pueden editar y cómo se confirman los cambios.
-- [ ] Conservar edición por lotes, historial, gestión de acceso, activación individual y exportación con los límites de privacidad existentes. Comprobar la autorización en el servidor y probar el acceso denegado.
-- [ ] Validar con casos ficticios de socio sin contraseña, cuenta con Google, socio con dos correos, amigo sin ficha y cuenta del sistema. Comprobar vistas sin resultados y errores de guardado.
+- [x] El recuento de socios distingue el censo vigente de las cuentas de la web. Usar la cuenta del sistema como prueba de que el rol SOCIO por sí solo no basta.
+- [x] Buscar por número de socio, ID, nombre, apellidos, nick y correo. Al volver de la ficha se mantienen la búsqueda, los filtros y el orden.
+- [x] Mostrar los dos correos con su finalidad y distinguir el número reutilizable del ID permanente. Acordar qué campos se pueden editar y cómo se confirman los cambios.
+- [x] Conservar edición por lotes, historial, gestión de acceso, activación individual y exportación con los límites de privacidad existentes. Comprobar la autorización en el servidor y probar el acceso denegado.
+- [x] Validar con casos ficticios de socio sin contraseña, cuenta con Google, socio con dos correos, amigo sin ficha y cuenta del sistema. Comprobar vistas sin resultados y errores de guardado.
 
 ## Notas técnicas y dependencias
 
@@ -30,6 +30,15 @@ Partir de [BH-030](BH-030-conciliacion-socios.md). Revisar `src/app/admin/gestio
 
 Ver el [plan de Gestión de usuarios](../current.md#gestión-de-usuarios) para los criterios comunes de privacidad y validación.
 
+## Validación local
+
+- El directorio cuenta fichas numeradas y excluye las cuentas del sistema. Ambos correos permiten consulta, copia y redacción desde la web, con revisión individual y comprobación del destinatario en servidor. Si coinciden se muestran una vez.
+- La ficha permite corregir nombre, apellidos y contacto, editar el perfil y gestionar acceso, permisos adicionales y etiquetas. Los cambios de membresía y numeración quedan en BH-032. Los módulos futuros se incorporarán cuando estén disponibles.
+- Edición masiva de nombre de perfil, nick, etiquetas y permiso de redacción. Los lotes se confirman juntos, con un máximo de 100 cuentas. Los datos censales quedan fuera del CSV y sus valores no se copian al historial.
+- Pruebas con datos ficticios en Chrome a 375 y 1280 píxeles y pruebas automatizadas con servicios simulados. Quedan la revisión visual del usuario y la comprobación en un entorno autorizado con sesión real, base de datos y correo de prueba. Desplegar por separado de BH-037.
+
 ## Historial
+
+- 2026-12-29 · Propuesta validada e implementada localmente. Sin migraciones propias ni publicación.
 
 - 2026-12-29 · Tarea creada tras el cierre de BH-030.

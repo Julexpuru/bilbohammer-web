@@ -6,11 +6,11 @@ Estado operativo actual del backlog.
 
 ### Gestión de usuarios
 
-Empezar por **BH-031** en una conversación nueva. La [consolidación del censo](tasks/BH-030-conciliacion-socios.md) está cerrada y verificada en producción. La primera entrega será una propuesta funcional y visual del listado y la ficha para validar antes de implementar.
+**BH-031** está implementada localmente tras validar la propuesta. Queda revisar el directorio y las fichas antes de publicar, manteniendo separadas las invitaciones de BH-037. La [consolidación del censo](tasks/BH-030-conciliacion-socios.md) está cerrada y verificada en producción.
 
 | Orden | Tarea | Prioridad | Estado |
 |---|---|---|---|
-| 1 | [BH-031 · Gestión de usuarios y ficha individual](tasks/BH-031-gestion-usuarios-ficha.md) | P1 | Siguiente |
+| 1 | [BH-031 · Gestión de usuarios y ficha individual](tasks/BH-031-gestion-usuarios-ficha.md) | P1 | En validación |
 | 2 | [BH-032 · Altas, bajas, reingresos y numeración](tasks/BH-032-membresias.md) | P1 | Por abordar |
 | 3 | [BH-033 · Inventario y custodia de llaves](tasks/BH-033-registro-llaves.md) | P2 | Por abordar |
 | 4 | [BH-034 · Gestión de vitrinas y lista de espera](tasks/BH-034-gestion-vitrinas.md) | P1 | Por abordar |
