@@ -6,13 +6,13 @@ Estado operativo actual del backlog.
 
 ### Gestión de usuarios
 
-El directorio y la ficha de **BH-031** quedan cerrados en su alcance inicial. **BH-032** está en producción y pendiente de revisión personal. La siguiente tarea prevista es **BH-033** (llaves). Cada módulo de BH-032 a BH-037 incorporará y validará su integración con la ficha. La [configuración SMTP](tasks/BH-038-correo-smtp.md) se gestiona por separado.
+El directorio y la ficha de **BH-031** quedan cerrados en su alcance inicial. **BH-032** está publicada y cerrada. La siguiente tarea prevista es **BH-033** (llaves). Cada módulo de BH-033 a BH-037 incorporará y validará su integración con la ficha. La [configuración SMTP](tasks/BH-038-correo-smtp.md) se gestiona por separado.
 
 | Orden | Tarea | Prioridad | Estado |
 |---|---|---|---|
 | 1 | [BH-031 · Gestión de usuarios y ficha individual](tasks/BH-031-gestion-usuarios-ficha.md) | P1 | Alcance inicial cerrado |
-| 2 | [BH-032 · Altas, bajas, reingresos y numeración](tasks/BH-032-membresias.md) | P1 | Publicada, en revisión |
-| 3 | [BH-033 · Inventario y custodia de llaves](tasks/BH-033-registro-llaves.md) | P2 | Por abordar |
+| 2 | [BH-032 · Altas, bajas, reingresos y numeración](tasks/BH-032-membresias.md) | P1 | Cerrada |
+| 3 | [BH-033 · Inventario y custodia de llaves](tasks/BH-033-registro-llaves.md) | P2 | Siguiente |
 | 4 | [BH-034 · Gestión de vitrinas y lista de espera](tasks/BH-034-gestion-vitrinas.md) | P1 | Por abordar |
 | 5 | [BH-035 · Estado manual de cuotas](tasks/BH-035-estado-cuotas.md) | P2 | Por abordar |
 | 6 | [BH-036 · Avisos y régimen disciplinario](tasks/BH-036-avisos-sanciones.md) | P2 | Por abordar |
