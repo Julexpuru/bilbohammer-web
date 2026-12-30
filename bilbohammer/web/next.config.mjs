@@ -1,5 +1,13 @@
+import { stagingUrl } from "./staging.mjs";
+stagingUrl(process.env);
+if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32)
+  throw new Error("Falta un AUTH_SECRET independiente de pruebas");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
   reactStrictMode: true,
   images: {
     remotePatterns: [

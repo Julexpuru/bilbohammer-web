@@ -4,6 +4,8 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-30
 
+- TourGame. La rama de pruebas de Vercel exige una conexión independiente y dispone de una carga manual de datos ficticios. El despliegue está pendiente. Véase `docs/staging.md`.
+
 - TG-017 a TG-022. Las pestañas de Liga General de Blood Bowl utilizan React, NextAuth, las inscripciones del evento y PostgreSQL. Se guarda una versión por evento con historial de acciones. La demo local sigue separada. Véase `docs/tourgame.md` para la migración y las pruebas.
 
 - Gestión de usuarios · «Invitar» permite copiar el registro público de amigos junto a la invitación nominal de socios. El formulario de incorporación sigue pendiente en BH-037.
