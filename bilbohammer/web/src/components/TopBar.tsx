@@ -12,7 +12,7 @@ import { ChevronIcon } from "@/components/ui/ChevronIcon";
 import clsx from "clsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { extractRoles } from "@/lib/roles";
+import { extractRoles } from "@/lib/session-roles";
 import { assetUrl } from "@/lib/assets";
 
 const primaryLinks = [
