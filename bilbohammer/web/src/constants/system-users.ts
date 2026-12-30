@@ -7,3 +7,7 @@ const configuredEmails = [process.env.SEED_ADMIN_EMAIL]
 export const SYSTEM_ACCOUNT_EMAILS = Array.from(
   new Set(configuredEmails.concat(DEFAULT_ADMIN_EMAILS.map((email) => email.toLowerCase()))),
 );
+
+export function isSystemAccount(email: string) {
+  return SYSTEM_ACCOUNT_EMAILS.includes(email.trim().toLowerCase());
+}

@@ -7,6 +7,8 @@ import EventRegistrationsPanel from "@/components/events/EventRegistrationsPanel
 import EventShareButtons from "@/components/events/EventShareButtons";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { isLeague, leagueTabsFor, type Section } from "@/lib/events/blood-bowl";
+import BloodBowl from "@/components/events/blood-bowl/BloodBowl";
 import { extractRoles, userCanEditEvent } from "@/lib/roles";
 import { canAcceptRegistrations, resolveSessionUserId } from "@/lib/event-registrations";
 import { findArticleById } from "@/lib/novedades-repository";
@@ -27,18 +29,7 @@ type SearchParams = {
   ordenFecha?: string;
 };
 
-const bloodBowlSections = [
-  { id: "bb-liga", label: "Resumen de liga" },
-  { id: "bb-equipos", label: "Equipos" },
-  { id: "bb-jornadas", label: "Jornadas y actas" },
-  { id: "bb-tabla", label: "Tabla de liga" },
-  { id: "bb-estadisticas", label: "Estadísticas" },
-  { id: "bb-reglas", label: "Reglas rápidas" },
-  { id: "bb-inscripciones", label: "Entrenadores" },
-  { id: "bb-comisario", label: "Comisario" },
-] as const;
-
-type TabId = typeof bloodBowlSections[number]["id"] | "descripcion" | "archivos" | "clasificacion" | "cronica" | "galeria" | "ubicacion" | "campana" | "capitulos" | "generales" | "mapa" | "partidas";
+type TabId = Section | "descripcion" | "archivos" | "clasificacion" | "cronica" | "galeria" | "ubicacion" | "campana" | "capitulos" | "generales" | "mapa" | "partidas";
 type HeroInfoItem = {
   key: string;
   label: string;
@@ -225,11 +216,11 @@ export default async function EventDetailPage({
     event.mapsUrl != null ||
     (event.latitude != null && event.longitude != null);
 
-  const isBloodBowlLeague =
-    event.game?.slug === "bb" && event.type === "LEAGUE" && event.format === GENERAL_EVENT_FORMAT;
-  const leagueTabs = isBloodBowlLeague
-    ? bloodBowlSections.filter(({ id }) =>
-        canManage || !["bb-comisario", "bb-inscripciones"].includes(id)
+  const leagueTabs = isLeague(event)
+    ? leagueTabsFor(
+        canManage,
+        event.status !== "DRAFT" && currentUserId != null &&
+          activeRegistrations.some((r) => r.userId === currentUserId)
       )
     : [];
   const tabsConfig: { id: TabId; label: string; enabled: boolean }[] = [
@@ -565,18 +556,8 @@ export default async function EventDetailPage({
       )}
 
       <section className="space-y-6 rounded-3xl border border-white/10 bg-black/20 p-6 shadow-lg">
-        {leagueTabs.map(({ id, label }) => activeTab === id && (
-          <div className="space-y-3" key={id}>
-            <h2 className="text-xl font-semibold">{label}</h2>
-            <p className="text-sm text-[var(--muted)]">
-              Simulación local con datos ficticios. Los cambios solo se guardan en este navegador y no afectan al evento real.
-            </p>
-            <iframe
-              title={`Blood Bowl · ${label}`}
-              src={`/tourgame/index.html?event=${encodeURIComponent(event.id)}&section=${id}`}
-              className="block h-[78dvh] w-full rounded-2xl border border-[var(--hairline)]"
-            />
-          </div>
+        {leagueTabs.map(({ id }) => activeTab === id && (
+          <BloodBowl key={event.id + id} eventId={event.id} section={id} />
         ))}
         {activeTab === "partidas" && canViewPtg && <PtgBattlesPanel eventSlug={canonicalSlug} ascending={searchParams?.ordenFecha === "asc"} />}
         {(activeTab === "campana" || activeTab === "capitulos" || activeTab === "generales" || activeTab === "mapa") && <NarrativeContent slug={canonicalSlug} section={activeTab} />}

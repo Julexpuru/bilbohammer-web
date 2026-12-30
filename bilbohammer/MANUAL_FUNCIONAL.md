@@ -67,8 +67,10 @@ Este documento resume que muestra cada seccion de la web, que flujos hay impleme
 - Server component que carga datos del usuario (`prisma.user`) y los muestra con `Avatar`, roles, email, resumen de membresia y biografia.
 - `GamesSection` lista los juegos con iconos y facciones (mapeadas con `toUiId`). `EventsTabs` ensena los eventos que el usuario ha organizado o en los que aparece en rankings/highlights.
 - `ClientEditWrapper` (modal) permite editar:
-  - Nombre, nick, descripcion, fecha de alta (almacenada al primer dia del mes), avatar (subida directa a R2 + `/api/upload/avatar`), juegos marcados y facciones para W40K/AoS/TOW.
+  - Nombre, nick, descripción, avatar (subida directa a R2 + `/api/upload/avatar`), juegos marcados y facciones para W40K/AoS/TOW.
   - Las altas/bajas de juegos se sincronizan con `userGame` y las facciones con los enums Prisma correspondientes (`PATCH /api/me/profile`).
+
+El número vigente y el mes y año del alta actual se consultan en Mi perfil. La junta corrige las fechas desde la ficha administrativa.
 
 ### 3.2 Login, registro e invitaciones
 - `/login`: formulario credenciales + boton Google (NextAuth). Incluye enlace a `/register`.
@@ -88,16 +90,27 @@ Este documento resume que muestra cada seccion de la web, que flujos hay impleme
 ### 4.1 Resumen (`/admin`)
 - Simple tarjeta que valida la sesion y recuerda los modulos activos. Se puede ampliar con accesos directos.
 
-### 4.2 Gestion de usuarios (`/admin/gestion-usuarios`)
-- `UserManagementView` renderiza la tabla definida en `table-config.ts`. Controles principales:
-  - Edicion en linea de nombre, nick, email, roles, etiquetas, estado, fechas de membresia y descripcion. Cambios pendientes se guardan por lotes (`/api/admin/users/bulk-update`).
-  - Exportar CSV de todos los usuarios.
-  - Historial (`/api/admin/users/history`) con registro de cambios (campos modificados, quien lo hizo y cuando).
-  - Modal de edicion avanzada (boton Editar usuario) para tocar campos adicionales, activar/desactivar cuentas, etc.
-  - Reset de contrasena (`/api/admin/users/:id/password`) y borrado (`DELETE /api/admin/users/:id`).
-  - Invitar por correo (`/api/admin/user-invitations`) con copia al portapapeles.
-  - Filtros rapidos por rol y busqueda textual.
-- Solo junta y admin acceden a la pagina. El resto ve Acceso restringido.
+### 4.2 Gestión de usuarios (`/admin/gestion-usuarios`)
+
+- Junta y Administración pueden consultar el directorio. El censo cuenta fichas numeradas y excluye cuentas del sistema. El ID de cuenta es permanente y el número de socio puede reutilizarse tras una baja.
+- Buscar por nombre, apellidos, nick, correo, número o ID. Para precisar, usar `#42` o `id:42`. Se puede combinar el filtro rápido con filtros de censo, rol, estado, acceso, contacto y actividad.
+- Pulsar el nombre abre la ficha. Al volver en la misma pestaña se recupera la consulta. En Datos administrativos se corrigen nombre, apellidos y contacto. En Perfil público se editan nombre de perfil, nick y descripción.
+- El correo de contacto se usa para comunicaciones y el de acceso identifica la cuenta. Si falta el primero se usa el segundo. Cada dirección permite copiar y redactar un mensaje desde la web. Revisar la dirección y confirmar el envío individual. Se necesita el servicio de correo del club configurado.
+- En Acceso y permisos se gestionan correo de acceso, contraseña, permisos adicionales, etiquetas y activación o desactivación de la cuenta. Desactivarla conserva el número, la actividad y las relaciones. Tener Google vinculado permite acceder sin contraseña local si la cuenta está activa.
+- Para socios activos del censo sin contraseña local, verificar el correo de acceso antes de generar el enlace individual. Es de un solo uso, caduca en 24 horas y sustituye al anterior. Compartir únicamente por el correo de acceso verificado. La generación no envía mensajes.
+- Edición masiva admite hasta 100 cuentas por lote. Permite revisar y deshacer los cambios de nombre de perfil, nick, etiquetas y permiso de redacción antes de guardar. La ficha y el directorio ofrecen historial individual y general.
+- El CSV permite exportar todas las cuentas o el resultado filtrado. Incluye correo de acceso y excluye número, fechas de membresía, nombre censal, apellidos y correo de contacto específico.
+- Último inicio de sesión registra accesos correctos con Google o contraseña. «Sin registrar» indica que falta el dato. Mantener una sesión abierta no actualiza la fecha.
+
+#### Operaciones de membresía
+
+1. Junta o Administración abre «Alta de socio» y comprueba las coincidencias. Si existe una cuenta, abrir su ficha y elegir Membresía. «Nuevo usuario» crea una cuenta de amigo independiente del censo.
+2. Revisar nombre, apellidos, contacto y fecha. El alta manual de una cuenta nueva permite generar después un enlace individual desde Acceso y permisos. Una cuenta existente conserva su perfil, credenciales, actividad y estado de acceso.
+3. Revisar y confirmar el menor número positivo libre. Un cambio concurrente del número exige revisarlo de nuevo. El reingreso sigue la misma regla aunque esté libre el número anterior.
+4. «Tramitar baja» exige fecha. Motivo y observaciones son opcionales y privados. Evitar datos sensibles. Al confirmar se libera el número y se invalidan los enlaces de activación. La persona pasa a AMIGO, pierde JUNTA, conserva ADMIN y solo mantiene REDACTOR si se elige expresamente. La ficha y los periodos se conservan.
+5. En Membresía se revisan los periodos y movimientos. Se admiten fechas pasadas compatibles. Las fechas heredadas pueden ser imprecisas o desconocidas. Administración puede rectificar el número vigente y anular el último movimiento compatible. Anular una baja exige que el número siga disponible y no restituye permisos adicionales.
+6. Los cambios propios requieren a otro gestor. «Requiere revisión» señala discrepancias entre número, rol, baja y periodo. Una invitación antigua puede dar SOCIO sin número. Tras verificar la identidad, completar la incorporación desde la ficha. Ante datos contradictorios o posibles duplicados, revisar antes de registrar cambios.
+  - En «Invitar», «Amigo» permite copiar el enlace público reutilizable a `/register`. No genera una invitación ni requiere correo previo. «Socio» conserva el enlace de un solo uso vinculado al correo. Se comparte en privado y la junta completa la ficha censal tras el registro.
 
 ### 4.3 Gestion documental (`/admin/gestion-documental`)
 - Vista protegida para junta/admin que por ahora solo muestra un mensaje informando que los flujos de actas y archivos internos se definiran mas adelante.

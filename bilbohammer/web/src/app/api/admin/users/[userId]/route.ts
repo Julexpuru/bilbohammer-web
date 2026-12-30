@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { isSystemAccount } from "@/constants/system-users";
 import { prisma } from "@/lib/prisma";
 import type { Session } from "next-auth";
 import { Prisma } from "@prisma/client";
@@ -36,11 +37,16 @@ export async function DELETE(_: Request, { params }: { params: { userId: string 
   }
 
   try {
-    const user = await prisma.user.update({
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, isActive: true } });
+    if (target && isSystemAccount(target.email)) return NextResponse.json({ error: "Cuenta protegida." }, { status: 403 });
+    const [user] = await prisma.$transaction([prisma.user.update({
       where: { id: userId },
-      data: { isActive: false },
+      data: {
+        isActive: false,
+        receivedChangeLogs: { create: { adminEmail: session.user.email, changes: [{ field: "isActive", before: String(target?.isActive), after: "false" }] } },
+      },
       select: { id: true, isActive: true },
-    });
+    }), prisma.passwordActivation.deleteMany({ where: { userId } })]);
     return NextResponse.json({ ok: true, user });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {

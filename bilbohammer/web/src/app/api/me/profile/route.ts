@@ -90,28 +90,12 @@ export async function PATCH(req: Request) {
 
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
+  if (body.membershipSince !== undefined || "membershipUntil" in body) {
+    return NextResponse.json({ error: "Solo la junta puede modificar las fechas de membresía." }, { status: 403 });
+  }
   const updateData: Record<string, unknown> = {
     ...(body.name !== undefined ? { name: body.name } : {}),
     ...(body.nick !== undefined ? { nick: body.nick } : {}),
-    ...(body.membershipSince !== undefined
-      ? {
-          membershipSince: (() => {
-            const v = body.membershipSince;
-            if (!v) return null;
-            const mmOnly = /^\d{4}-\d{2}$/.test(v) ? v.match(/^(\d{4})-(\d{2})$/)! : null;
-            if (mmOnly) {
-              const y = parseInt(mmOnly[1], 10);
-              const m = parseInt(mmOnly[2], 10) - 1;
-              return new Date(Date.UTC(y, m, 1));
-            }
-            const d = new Date(v);
-            if (!isNaN(d.getTime())) {
-              return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
-            }
-            return null;
-          })(),
-        }
-      : {}),
     ...(body.description !== undefined ? { descripcion: body.description } : {}),
     ...(w40k !== undefined ? { faccionesW40K: w40k as any } : {}),
     ...(aos !== undefined ? { faccionesAoS: aos as any } : {}),

@@ -24,10 +24,9 @@ export default async function ContactoPage() {
     loadContactContent(),
     prisma.user.count({
       where: {
-        isActive: true,
-        roles: { has: "SOCIO" },
+        memberRecord: { is: { memberNumber: { not: null } } },
         NOT: {
-          email: { in: SYSTEM_ACCOUNT_EMAILS },
+          email: { in: SYSTEM_ACCOUNT_EMAILS, mode: "insensitive" },
         },
       },
     }),

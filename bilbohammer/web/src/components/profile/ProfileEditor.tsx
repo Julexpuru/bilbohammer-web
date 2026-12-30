@@ -22,7 +22,7 @@ export default function ProfileEditor({
 }) {
   const [name, setName] = useState(initial.name ?? "");
   const [nick, setNick] = useState(initial.nick ?? "");
-  const [since, setSince] = useState<string>(initial.membershipSince ?? "");
+
   const [desc, setDesc] = useState(initial.description ?? "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initial.avatarUrl ?? null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +39,7 @@ export default function ProfileEditor({
     const payload = {
       name,
       nick,
-      membershipSince: since || null,
+
       description: desc,
       juegos: Array.from(games.selected),
       factions: Object.fromEntries(Object.entries(games.factions).map(([k,v]) => [k, Array.from(v)])),
@@ -83,13 +83,6 @@ export default function ProfileEditor({
 
       <section className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
         <h2 className="text-lg font-semibold mb-2">Descripción</h2>
-        <div className="text-sm mb-2">Socio desde:</div>
-        <input
-          type="month"
-          className="px-2 py-1 rounded bg-slate-800 border border-white/15 text-sm"
-          value={since ? since.slice(0,7) : ""}
-          onChange={(e) => setSince(e.target.value)}
-        />
         <div className="mt-3 text-sm">Descripción (Markdown básico soportado):</div>
         <textarea
           rows={5}

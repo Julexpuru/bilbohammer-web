@@ -1881,4 +1881,4 @@ function matchAction(l, g, a, actor) {
   g.seq = batch;
 }
 if (typeof module !== "undefined")
-  Object.assign(module.exports, { matchAction, available, weatherName });
+  Object.assign(module.exports, { matchAction, available, weatherName, ready, kickNames, rollCost });

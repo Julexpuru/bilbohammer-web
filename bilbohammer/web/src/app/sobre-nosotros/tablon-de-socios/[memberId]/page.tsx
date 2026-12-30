@@ -1,3 +1,4 @@
+import { SYSTEM_ACCOUNT_EMAILS } from "@/constants/system-users";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -40,7 +41,8 @@ export default async function MemberProfilePage({ params }: { params: { memberId
   }
 
   const member = await prisma.user.findUnique({
-    where: { id: memberId },
+    where: { id: memberId, memberRecord: { is: { memberNumber: { not: null } } },
+      NOT: { email: { in: SYSTEM_ACCOUNT_EMAILS, mode: "insensitive" } } },
     select: {
       id: true,
       isActive: true,
@@ -82,7 +84,9 @@ export default async function MemberProfilePage({ params }: { params: { memberId
             size={112}
           />
           <div className="space-y-2">
-            <p className="text-sm text-[var(--muted)]">{member.email}</p>
+            {(roles.includes("ADMIN") || roles.includes("JUNTA") || String(session.user.id) === String(member.id)) && (
+              <p className="text-sm text-[var(--muted)]">{member.email}</p>
+            )}
             <h1 className="text-3xl font-semibold">{displayName}</h1>
             <RolePills roles={roleBadges} />
             {memberSince && <p className="text-sm text-[var(--muted)]">En el club desde {memberSince}</p>}

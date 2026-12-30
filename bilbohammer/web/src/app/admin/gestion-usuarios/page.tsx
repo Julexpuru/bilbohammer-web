@@ -1,8 +1,10 @@
 ﻿import { auth } from "@/auth";
+import { isMailConfigured } from "@/lib/mailer";
+import { ClubMail } from "./common";
 import { prisma } from "@/lib/prisma";
 import { extractRoles } from "@/lib/roles";
 import { UserManagementView } from "./UserManagementView";
-import { serializeUsers } from "./table-config";
+import { directorySelect, serializeUsers } from "./table-config";
 
 export default async function GestionUsuariosPage() {
   const session = await auth();
@@ -19,10 +21,11 @@ export default async function GestionUsuariosPage() {
   }
 
   const users = await prisma.user.findMany({
+    select: directorySelect,
     orderBy: { id: "asc" },
   });
 
-  const { columns, rows } = serializeUsers(users as Array<Record<string, unknown>>);
-
-  return <UserManagementView columns={columns} initialRows={rows} />;
+  return <ClubMail available={isMailConfigured()}>
+    <UserManagementView initialRows={serializeUsers(users).rows} />
+  </ClubMail>;
 }

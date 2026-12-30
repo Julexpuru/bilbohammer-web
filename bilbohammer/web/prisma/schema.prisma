@@ -200,8 +200,67 @@ model NewsArticle {
   @@index([date])
 }
 
+// Datos administrativos. No incluirlos en perfiles ni en búsquedas públicas.
+model MemberRecord {
+  userId       Int     @id
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberNumber Int?    @unique
+  firstName    String
+  lastName     String
+  contactEmail String?
+}
+
+model PasswordActivation {
+  userId    Int      @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  digest    String   @unique
+  expiresAt DateTime
+  email     String
+}
+
 // ===== Modelos =====
+model MembershipPeriod {
+  id           Int       @id @default(autoincrement())
+  userId       Int
+  user         User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  memberNumber Int
+  started      DateTime? @db.Date
+  ended        DateTime? @db.Date
+  legacy       Boolean   @default(false)
+  voided       Boolean   @default(false)
+  reason       String?
+  note         String?
+  movements    MembershipMovement[]
+
+  @@index([userId, id])
+  @@index([memberNumber])
+}
+
+model MembershipMovement {
+  id          Int              @id @default(autoincrement())
+  requestId   String           @unique
+  periodId    Int
+  period      MembershipPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  actorId     Int
+  actor       User             @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action      String
+  recordedAt  DateTime         @default(now())
+  effective   DateTime?        @db.Date
+  priorDate   DateTime?        @db.Date
+  memberNumber Int
+  priorNumber Int?
+  detail      String?
+  removed     Rol[]
+
+  @@index([periodId, id])
+}
+
 model User {
+  bloodBowlChanges BloodBowlChange[]
+  memberships MembershipPeriod[]
+  membershipActions MembershipMovement[]
+  memberRecord MemberRecord?
+  passwordActivation PasswordActivation?
   id            Int       @id @default(autoincrement())
   // Campos esperados por NextAuth
   name          String?
@@ -453,7 +512,30 @@ model Event {
   tableBlocks                  TableBlock[]
   narrative                    NarrativeCampaign?
   ptgRosters                   PtgRoster[]
+  bloodBowlLeague              BloodBowlLeague?
   ptgBattles                   PtgBattle[]
+}
+
+model BloodBowlLeague {
+  eventId   String   @id
+  revision  Int      @default(0)
+  state     Json
+  updatedAt DateTime @updatedAt
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  changes   BloodBowlChange[]
+}
+
+model BloodBowlChange {
+  eventId   String
+  revision  Int
+  actorId   Int?
+  action    String
+  createdAt DateTime @default(now())
+  league    BloodBowlLeague @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  actor     User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@id([eventId, revision])
+  @@index([actorId])
 }
 
 model PtgRoster {

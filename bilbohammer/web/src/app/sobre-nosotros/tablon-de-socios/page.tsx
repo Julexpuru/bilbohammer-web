@@ -25,7 +25,7 @@ export const metadata = {
     "Listado interno de personas socias de Bilbohammer con la junta destacada para facilitar el contacto directo.",
 };
 
-const ALLOWED_ROLES = new Set<Rol>(["SOCIO", "JUNTA", "ADMIN"]);
+
 
 export default async function TablonSociosPage() {
   const session = await auth();
@@ -54,9 +54,9 @@ export default async function TablonSociosPage() {
     prisma.user.findMany({
       where: {
         isActive: true,
-        roles: { hasSome: Array.from(ALLOWED_ROLES) },
+        memberRecord: { is: { memberNumber: { not: null } } },
         NOT: {
-          email: { in: SYSTEM_ACCOUNT_EMAILS },
+          email: { in: SYSTEM_ACCOUNT_EMAILS, mode: "insensitive" },
         },
       },
       select: {
@@ -76,7 +76,7 @@ export default async function TablonSociosPage() {
   ]);
 
   const members = (rawMembers ?? []) as RawMember[];
-  const memberMap = new Map(members.map((member) => [member.id, member]));
+  const memberMap = new Map(members.filter(member => member.roles.includes("JUNTA")).map((member) => [member.id, member]));
   const viewerId = session.user?.id ? String(session.user.id) : null;
   const leadershipSlots = BOARD_SLOT_CONFIG.filter((slot) => slot.tier !== "vocales");
   const leadershipCards = leadershipSlots.map((slot) => {

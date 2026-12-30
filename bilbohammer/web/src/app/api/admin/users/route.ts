@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { isSystemAccount } from "@/constants/system-users";
 import { prisma } from "@/lib/prisma";
 import { serializeUsers } from "@/app/admin/gestion-usuarios/table-config";
 import { Prisma, Rol } from "@prisma/client";
@@ -28,8 +29,6 @@ type CreateUserPayload = {
   roles?: string | string[];
   etiquetas?: string | string[];
   isActive?: boolean;
-  membershipSince?: string;
-  membershipUntil?: string;
   descripcion?: string;
 };
 
@@ -59,7 +58,7 @@ function parseRoleList(value: unknown): Rol[] {
       return allowed.includes(normalized as Rol) ? (normalized as Rol) : null;
     })
     .filter((role): role is Rol => role !== null);
-  if (roles.length === 0) return [Rol.SOCIO];
+  if (roles.length === 0) return [Rol.AMIGO];
   return Array.from(new Set(roles));
 }
 
@@ -92,14 +91,6 @@ function parseBoolean(value: unknown, defaultValue = true): boolean {
   return defaultValue;
 }
 
-function parseDateValue(value: unknown): Date | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const parsed = new Date(trimmed);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return parsed;
-}
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -117,19 +108,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Formato de entrada inválido" }, { status: 400 });
   }
 
+  if (!payload || typeof payload !== "object") return NextResponse.json({ error: "Datos incorrectos." }, { status: 400 });
   const rawEmail = typeof payload.email === "string" ? payload.email.trim() : "";
   if (!rawEmail || !EMAIL_REGEX.test(rawEmail)) {
     return NextResponse.json({ error: "Email inválido", code: "INVALID_EMAIL" }, { status: 400 });
   }
 
   const normalizedEmail = rawEmail.toLowerCase();
+  if (isSystemAccount(normalizedEmail)) {
+    return NextResponse.json({ error: "Dirección reservada al sistema." }, { status: 403 });
+  }
   const nameValue = normalizeNullable(payload.name);
   const nickValue = normalizeNullable(payload.nick);
   const descripcion = normalizeNullable(payload.descripcion);
   const roles = parseRoleList(payload.roles);
   const etiquetas = parseTags(payload.etiquetas);
-  const membershipSince = parseDateValue(payload.membershipSince);
-  const membershipUntil = parseDateValue(payload.membershipUntil);
+  if (roles.includes("SOCIO") || roles.includes("JUNTA") || "membershipSince" in payload || "membershipUntil" in payload) {
+    return NextResponse.json({ error: "Usa el alta de socio para gestionar el censo." }, { status: 400 });
+  }
+  if (!roles.includes("AMIGO")) roles.push("AMIGO");
   const isActive = parseBoolean(payload.isActive, true);
 
   try {
@@ -144,8 +141,6 @@ export async function POST(request: Request) {
         roles,
         etiquetas,
         isActive,
-        membershipSince: membershipSince ?? undefined,
-        membershipUntil: membershipUntil ?? undefined,
         descripcion: descripcion ?? undefined,
       },
       select: { id: true },

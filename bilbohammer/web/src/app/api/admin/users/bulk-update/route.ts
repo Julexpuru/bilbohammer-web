@@ -1,256 +1,109 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { serializeUsers } from "@/app/admin/gestion-usuarios/table-config";
-import type { PreparedRow } from "@/app/admin/gestion-usuarios/table-config";
-import type { Session } from "next-auth";
+import { extractRoles } from "@/lib/roles";
+import { isSystemAccount } from "@/constants/system-users";
 
-export const runtime = "nodejs";
-
-type UpdatePayload = {
-  userId: number;
-  changes: Record<string, string>;
-};
-
-type ChangeSummary = {
-  field: string;
-  before: string | null;
-  after: string | null;
-};
-
-type AppSession =
-  | (Session & {
-      user?: Session["user"] & {
-        roles?: string[] | null;
-        rol?: string | null;
-      };
-    })
-  | null;
-
-const ALLOWED_FIELDS = new Set([
-  "name",
-  "nick",
-  "email",
-  "roles",
-  "etiquetas",
-  "isActive",
-  "membershipSince",
-  "membershipUntil",
-  "descripcion",
-]);
-
-function canManageUsers(session: AppSession): boolean {
-  if (!session?.user) return false;
-  const roles = Array.isArray(session.user.roles)
-    ? session.user.roles
-    : session.user.rol
-    ? [session.user.rol]
-    : [];
-  return roles.includes("ADMIN") || roles.includes("JUNTA");
-}
-
-function normalizeForCompare(key: string, value: unknown): string {
-  if (value == null) return "";
-  switch (key) {
-    case "roles": {
-      const roles = Array.isArray(value)
-        ? value.map((role) => String(role))
-        : String(value)
-            .split(",")
-            .map((part) => part.trim());
-      return roles
-        .map((role) => role.toUpperCase())
-        .filter(Boolean)
-        .sort()
-        .join("|");
-    }
-    case "etiquetas": {
-      const tags = Array.isArray(value)
-        ? value.map((tag) => String(tag))
-        : String(value)
-            .split(",")
-            .map((part) => part.trim());
-      return tags.filter(Boolean).join("|");
-    }
-    case "isActive":
-      return value ? "true" : "false";
-    case "membershipSince":
-    case "membershipUntil":
-      return value instanceof Date ? value.toISOString() : String(value ?? "").trim();
-    default:
-      return String(value ?? "").trim();
-  }
-}
-
-function parseIncomingValue(key: string, value: string) {
-  const trimmed = value.trim();
-  switch (key) {
-    case "roles":
-      return trimmed
-        .split(",")
-        .map((role) => role.trim().toUpperCase())
-        .filter(Boolean);
-    case "etiquetas":
-      return trimmed
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean);
-    case "isActive": {
-      const lowered = trimmed
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
-      return lowered === "true" || lowered === "1" || lowered === "si";
-    }
-    case "membershipSince":
-    case "membershipUntil": {
-      if (!trimmed) return null;
-      const parsed = new Date(trimmed);
-      if (Number.isNaN(parsed.getTime())) return null;
-      return parsed;
-    }
-    default:
-      return trimmed.length === 0 ? null : trimmed;
-  }
-}
-
-function formatDisplayValue(key: string, value: unknown): string | null {
-  if (value == null) return null;
-  if (key === "roles" || key === "etiquetas") {
-    const parts = Array.isArray(value) ? value : String(value).split(",");
-    const list = parts.map((part) => String(part).trim()).filter(Boolean);
-    return list.length ? list.join(", ") : null;
-  }
-  if (value instanceof Date) return value.toISOString();
-  return String(value);
-}
+const text = z.string().trim().max(250);
+const email = text.email().toLowerCase();
+const changes = z.object({
+  name: text, nick: text, descripcion: z.string().trim().max(10000),
+  etiquetas: z.string().max(2000), redactor: z.boolean(),
+  firstName: text.min(1), lastName: text.min(1), contactEmail: email.nullable(),
+  email, isActive: z.boolean(), admin: z.boolean(), junta: z.boolean(),
+}).partial().strict();
+const schema = z.object({
+  updates: z.array(z.object({
+    userId: z.number().int().positive(), updatedAt: z.string().datetime(), changes,
+  })).min(1).max(100),
+});
+const batchFields = new Set(["name", "nick", "etiquetas", "redactor"]);
+class Conflict extends Error {}
 
 export async function POST(request: Request) {
-  const session = (await auth()) as AppSession;
-  if (!session?.user) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  }
-  if (!canManageUsers(session)) {
+  const session = await auth();
+  if (!session?.user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!extractRoles(session).some(role => role === "ADMIN" || role === "JUNTA")) {
     return NextResponse.json({ error: "Permisos insuficientes" }, { status: 403 });
   }
-
-  let payload: { updates?: UpdatePayload[] };
+  const input = schema.safeParse(await request.json().catch(() => null));
+  if (!input.success) {
+    const issue = input.error.issues[0];
+    return NextResponse.json({ error: "Revisa los datos de la fila " + (Number(issue.path[1] ?? 0) + 1) + ". Comprueba los campos obligatorios y los correos." }, { status: 400 });
+  }
+  const { updates } = input.data;
+  const adminId = Number(session.user.id);
+  const adminEmail = session.user.email;
+  let target = 0;
   try {
-    payload = (await request.json()) as { updates?: UpdatePayload[] };
-  } catch {
-    return NextResponse.json({ error: "Formato de entrada inválido" }, { status: 400 });
-  }
-
-  const updates = Array.isArray(payload.updates) ? payload.updates : [];
-  if (updates.length === 0) {
-    return NextResponse.json({ error: "No hay cambios para guardar" }, { status: 400 });
-  }
-  if (updates.length > 100) {
-    return NextResponse.json({ error: "Demasiados cambios simultáneos" }, { status: 400 });
-  }
-
-  const adminId = Number.parseInt(String(session.user.id ?? ""), 10);
-  const adminIdValue = Number.isFinite(adminId) ? adminId : null;
-  const adminEmail =
-    typeof session.user.email === "string" && session.user.email.length > 0
-      ? session.user.email
-      : null;
-
-  const updatedRows: Array<{ userId: number; row: PreparedRow }> = [];
-  const errors: Array<{ userId: number; message: string }> = [];
-
-  await prisma.$transaction(async (tx) => {
-    for (const update of updates) {
-      const userId = Number(update.userId);
-      if (!Number.isFinite(userId) || userId <= 0) {
-        errors.push({ userId: Number(update.userId) || 0, message: "Identificador inválido" });
-        continue;
-      }
-
-      const changes = update.changes ?? {};
-      const requestedKeys = Object.keys(changes).filter((key) => ALLOWED_FIELDS.has(key));
-      if (requestedKeys.length === 0) {
-        continue;
-      }
-
-      const current = await tx.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          name: true,
-          nick: true,
-          email: true,
-          roles: true,
-          etiquetas: true,
-          isActive: true,
-          membershipSince: true,
-          membershipUntil: true,
-          descripcion: true,
-        },
-      });
-
-      if (!current) {
-        errors.push({ userId, message: "Usuario no encontrado" });
-        continue;
-      }
-
-      const data: Record<string, unknown> = {};
-      const fieldSummaries: ChangeSummary[] = [];
-
-      for (const key of requestedKeys) {
-        const incomingRaw = changes[key] ?? "";
-        const normalizedCurrent = normalizeForCompare(key, (current as any)[key]);
-        const parsedValue = parseIncomingValue(key, String(incomingRaw));
-        const normalizedIncoming = normalizeForCompare(key, parsedValue);
-        if (normalizedCurrent === normalizedIncoming) {
-          continue;
+    await prisma.$transaction(async tx => {
+      for (const { userId, updatedAt, changes: patch } of updates) {
+        target = userId;
+        const fields = Object.keys(patch);
+        if (!fields.length || (updates.length > 1 && fields.some(key => !batchFields.has(key)))) {
+          throw new Conflict("Operación de lote no permitida.");
         }
-
-        data[key] = parsedValue;
-
-        fieldSummaries.push({
-          field: key,
-          before: formatDisplayValue(key, (current as any)[key]),
-          after: formatDisplayValue(key, parsedValue),
+        const current = await tx.user.findUnique({
+          where: { id: userId },
+          select: { email: true, roles: true, memberRecord: true, memberships: { where: { ended: null, voided: false }, select: { memberNumber: true } }, updatedAt: true, name: true, nick: true, etiquetas: true, isActive: true },
         });
+        if (!current || current.updatedAt.toISOString() !== updatedAt) {
+          throw new Conflict("La ficha ha cambiado. Recarga antes de editar.");
+        }
+        if (isSystemAccount(current.email) || (patch.email && isSystemAccount(patch.email))) {
+          throw new Conflict("Cuenta del sistema protegida.");
+        }
+        if (adminId === userId && patch.isActive === false) {
+          throw new Conflict("No puedes desactivar tu propia cuenta.");
+        }
+        if (adminId === userId && (patch.admin === true || patch.junta === true)) {
+          throw new Conflict("No puedes concederte permisos de gestión.");
+        }
+        const { firstName, lastName, contactEmail, redactor, admin, junta, etiquetas, name, nick, ...account } = patch;
+        const census = firstName !== undefined || lastName !== undefined || contactEmail !== undefined;
+        if (census && !current.memberRecord) throw new Conflict("La cuenta carece de ficha censal.");
+        if (junta && (current.roles.includes("AMIGO") || !current.roles.includes("SOCIO") || !current.memberRecord?.memberNumber ||
+          current.memberships[0]?.memberNumber !== current.memberRecord.memberNumber)) {
+          throw new Conflict("Junta requiere una membresía vigente.");
+        }
+        const roles = new Set(current.roles);
+        const permissions = { REDACTOR: redactor, ADMIN: admin, JUNTA: junta };
+        for (const key of ["REDACTOR", "ADMIN", "JUNTA"] as const) {
+          if (permissions[key] === true) roles.add(key);
+          if (permissions[key] === false) roles.delete(key);
+        }
+        if (patch.email && await tx.user.findFirst({
+          where: { id: { not: userId }, email: { equals: patch.email, mode: "insensitive" } }, select: { id: true },
+        })) throw new Conflict("El correo de acceso ya está en uso.");
+        const previous = { ...current, redactor: current.roles.includes("REDACTOR"),
+          admin: current.roles.includes("ADMIN"), junta: current.roles.includes("JUNTA") };
+        // Los cambios censales y de contacto se auditan sin duplicar sus valores.
+        const history = fields.map(field => {
+          if (field === "email" || field === "descripcion" || !(field in previous)) return { field, before: null, after: null };
+          return { field, before: String(previous[field as keyof typeof previous] ?? ""), after: String(patch[field as keyof typeof patch] ?? "") };
+        });
+        await tx.user.update({
+          where: { id: userId, updatedAt: current.updatedAt },
+          data: {
+            ...account, updatedAt: new Date(), roles: [...roles],
+            ...(patch.email ? { emailVerified: null } : {}),
+            name: name === "" ? null : name, nick: nick === "" ? null : nick,
+            etiquetas: etiquetas?.split(",").map(tag => tag.trim()).filter(Boolean),
+            memberRecord: census ? { update: { firstName, lastName, contactEmail } } : undefined,
+            receivedChangeLogs: { create: { adminId, adminEmail, changes: history } },
+          },
+        });
+        if (patch.email || patch.isActive === false) await tx.passwordActivation.deleteMany({ where: { userId } });
       }
-
-      if (Object.keys(data).length === 0) {
-        continue;
-      }
-
-      const updated = await tx.user.update({
-        where: { id: userId },
-        data,
-      });
-
-      await tx.userChangeLog.create({
-        data: {
-          userId,
-          adminId: adminIdValue ?? undefined,
-          adminEmail: adminEmail ?? undefined,
-          changes: fieldSummaries,
-        },
-      });
-
-      const serialized = serializeUsers([updated]);
-      const row = serialized.rows[0];
-      if (row) {
-        updatedRows.push({ userId, row });
-      }
-    }
-  });
-
-  if (errors.length > 0 && updatedRows.length === 0) {
-    return NextResponse.json({ error: "No se pudieron guardar los cambios", errors }, { status: 400 });
+    }, { timeout: 20000 });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    const message = error instanceof Conflict ? error.message :
+      code === "P2002" ? "El correo o el nick ya están en uso." :
+      code === "P2025" ? "La ficha ha cambiado. Recarga antes de editar." : null;
+    return NextResponse.json({ error: "ID " + target + " · " + (message ?? "No se pudo guardar el lote.") },
+      { status: message ? 409 : 500 });
   }
-
-  return NextResponse.json({
-    ok: true,
-    updatedRows,
-    errors,
-  });
 }
-
-
-

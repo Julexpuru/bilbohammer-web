@@ -24,7 +24,7 @@ function canManageUsers(session: AppSession): boolean {
   return roles.includes("ADMIN") || roles.includes("JUNTA");
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = (await auth()) as AppSession;
   if (!session?.user) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
@@ -33,9 +33,16 @@ export async function GET() {
     return NextResponse.json({ error: "Permisos insuficientes" }, { status: 403 });
   }
 
+  const params = new URL(request.url).searchParams;
+  const userId = params.has("userId") ? Number(params.get("userId")) : undefined;
+  const cursor = params.has("before") ? Number(params.get("before")) : undefined;
+  if ([userId, cursor].some(id => id !== undefined && (!Number.isSafeInteger(id) || id < 1))) {
+    return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
+  }
   const entries = await prisma.userChangeLog.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 100,
+    where: { userId, id: cursor ? { lt: cursor } : undefined },
+    orderBy: { id: "desc" },
+    take: params.get("preview") === "1" ? 3 : 100,
     include: {
       user: { select: { id: true, email: true, name: true, nick: true } },
       admin: { select: { id: true, email: true, name: true, nick: true } },
@@ -54,8 +61,13 @@ export async function GET() {
       entry.admin?.email ??
       entry.adminEmail ??
       "Administrador",
-    adminEmail: entry.adminEmail ?? entry.admin?.email ?? null,
-    changes: entry.changes,
+    changes: Array.isArray(entry.changes) ? entry.changes.flatMap(change => {
+      if (!change || typeof change !== "object" || !("field" in change) || typeof change.field !== "string") return [];
+      const { field } = change;
+      if (["passwordHash", "email", "contactEmail", "firstName", "lastName", "descripcion", "membership", "membershipSince", "membershipUntil"].includes(field)) return [{ field }];
+      if (!["name", "nick", "roles", "etiquetas", "admin", "junta", "redactor", "isActive"].includes(field)) return [];
+      return [{ field, before: change.before, after: change.after }];
+    }) : [],
   }));
 
   return NextResponse.json({ ok: true, entries: result });

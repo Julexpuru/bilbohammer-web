@@ -2,9 +2,33 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2026-12-30
+
+- TG-017 a TG-022. Las pestañas de Liga General de Blood Bowl utilizan React, NextAuth, las inscripciones del evento y PostgreSQL. Se guarda una versión por evento con historial de acciones. La demo local sigue separada. Véase `docs/tourgame.md` para la migración y las pruebas.
+
+- Gestión de usuarios · «Invitar» permite copiar el registro público de amigos junto a la invitación nominal de socios. El formulario de incorporación sigue pendiente en BH-037.
+
+- BH-032 · Altas, bajas, reingresos, periodos y último inicio de sesión en la rama local `bh-032`. Validación con cuentas ficticias, PostgreSQL aislado y Chrome. BH-037 permanece aparte. Publicada en Render con `8ff4847`. Censo verificado sin discrepancias. Cerrada por indicación del usuario. El siguiente paso es el análisis de BH-033.
+
 ## 2026-12-29
 
 - Piloto de TourGame en las pestañas de Blood Bowl, Liga, General. El evento conserva sus apartados comunes. La simulación se guarda por evento en el navegador. Quedan pendientes la conexión a inscripciones reales y la persistencia compartida.
+
+- Cerrado el alcance inicial de BH-031. Las integraciones continúan en BH-032 a BH-037. Creada BH-038 para configurar SMTP en Render y comprobar la entrega de correo.
+
+- BH-031 · Primera versión publicada en `4f90163` y revisada por el usuario. Añadidos «Todos», revocación de roles propios y aviso cuando falta SMTP. Verificadas ambas configuraciones de correo con simulaciones, sin envíos reales.
+
+- BH-031 · Directorio y ficha individual implementados en local, con ambos correos, edición por lotes y consulta de historial. Probados los componentes con datos ficticios y los permisos de API con servicios simulados. Pendientes la revisión integrada y el despliegue autorizado, sin incluir BH-037.
+
+- BH-030 · Censo consolidado y contrastado en producción en `46af164`. Organizado el trabajo en BH-031 a BH-037. El siguiente paso es validar el diseño de Gestión de usuarios y la ficha individual. BH-037 queda pendiente de la junta.
+
+- BH-030 · Revisión y simulación del censo completadas. Se separan las fichas administrativas de los perfiles, con consulta restringida y activación individual sin contraseña predeterminada. El cambio del flujo de invitación sigue pendiente de validación.
+
+## 2026-12-28
+
+- BH-030 · Delimitada la revisión del censo vigente antes de cualquier escritura. Separadas las decisiones de la junta sobre futuras altas y la gestión de vitrinas. Sin datos personales en el backlog.
+
+- Gestión de usuarios incorpora enlaces genéricos de un solo uso para socio o amigo con caducidad de 24 horas. Aplicar la migración `20261228120000_generic_user_invites` antes de habilitarlos. El rediseño de la ficha de socio queda en la bandeja de entrada hasta revisar el catálogo de datos.
 
 ## 2026-12-27
 
