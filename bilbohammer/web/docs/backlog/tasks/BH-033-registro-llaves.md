@@ -26,7 +26,7 @@ Definir el inventario, el titular actual y el historial de movimientos. Acordar 
 
 ## Notas técnicas y dependencias
 
-El inventario empieza vacío. Presidencia contrasta cada inscripción del reverso. El libro contiene 37 anotaciones y 83 celdas vacías, con referencias dudosas y una pareja repetida. Se conserva una referencia textual por unidad, sin inferir qué identifica cada parte. La búsqueda parcial ayuda a contrastar fragmentos. La unicidad solo resuelve referencias completas. No cargar el libro automáticamente ni inventar fechas.
+Carga inicial autorizada de 37 anotaciones pendientes de revisión en KeyBookEntry. Se conserva la fila de origen, la referencia original y el ID cotejado con el censo. Las 83 celdas vacías no indican ausencia de llave. Las dos filas con referencia repetida se revisan por separado. Sin entregas ni fechas supuestas. Presidencia contrasta cada inscripción del reverso. La búsqueda parcial ayuda a contrastar fragmentos. La unicidad solo resuelve referencias completas.
 
 Junta gestiona, ADMIN presta asistencia y ambos pueden operar sobre sus propias custodias. La excepción de segunda llave exige autorización y motivo. Se admite mantenimiento sin cuenta. Las solicitudes se hacen en persona y las pérdidas se notifican al edificio fuera de la web. Sin automatizaciones de acceso, pagos, sanciones o correo.
 
@@ -35,9 +35,9 @@ La tabla ClubKey mantiene la única custodia actual por referencia. KeyMovement 
 ## Validación y publicación
 
 - Rama local `bh-033` desde `adc4d3d`. Migración aditiva `20261230130000_club_keys` aplicada en PostgreSQL temporal sobre el esquema BH-032. Prisma sin diferencias. Sin cambios en semillas ni datos previos.
-- Verificados tipos, lint, build, guardias y 125 pruebas en dos ejecuciones. La prueba de llaves requiere `KEY_INTEGRATION=1` y una base local desechable `bh033` con esquema `key_test`. La prueba de PTG utiliza su propio esquema aislado. Dos entregas simultáneas produjeron una sola custodia. Comprobados baja, reingreso, continuidad y reintento.
+- Verificados tipos, lint, build, guardias y 126 pruebas en dos ejecuciones. Las pruebas de llaves requieren `KEY_INTEGRATION=1` y una base local desechable `bh033` con esquema `key_test`. La prueba de PTG utiliza su propio esquema aislado. Dos entregas simultáneas produjeron una sola custodia. Comprobados baja, reingreso, continuidad, reintento y resolución de referencias duplicadas.
 - Chrome con datos ficticios a 375 y 1280 px en claro y oscuro. Búsqueda, ficha, Mi perfil, confirmaciones, entrega propia y denegación de consulta y escritura por API.
-- Antes de publicar verificar la base de la rama frente a main y excluir los cambios locales de BH-037. Aplicar la migración antes de servir el nuevo código. No ejecutar semillas. Contrastar recuentos de usuarios y periodos, inventario vacío y permisos tras el despliegue. Cualquier carga real requiere revisión y autorización aparte.
+- Publicación autorizada en main, excluyendo BH-037. Aplicar las migraciones de llaves y `20261230131000_key_book` antes de servir el nuevo código. No ejecutar semillas. Contrastar usuarios, periodos, 37 anotaciones pendientes y permisos. Verificar que la carga no genere custodias.
 
 Ver el [plan de Gestión de usuarios](../current.md#gestión-de-usuarios) para los criterios comunes de privacidad y validación.
 

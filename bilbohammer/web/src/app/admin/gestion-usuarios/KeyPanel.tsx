@@ -6,7 +6,8 @@ import { inCustody, openLoss, operations, states, transitions, type KeyLog, type
 import { base } from "./directory-model";
 import { KeyDialog } from "./KeyDialog";
 
-type Inventory = {keys:KeyRow[];people:KeyPerson[];logs:KeyLog[]};
+import type { BookEntry } from "@/lib/club-keys";
+type Inventory = {keys:KeyRow[];people:KeyPerson[];logs:KeyLog[];entries:BookEntry[]};
 const plain = (s:string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const day = (s:string|null) => s ? s.slice(0,10).split("-").reverse().join("/") : "Fecha desconocida";
 const name = (p:KeyPerson) => p.label+(p.number ? " · #"+p.number : "")+" · ID "+p.id;
@@ -19,7 +20,7 @@ export function KeyPanel({personId}:{personId?:number}) {
   const [query,search] = useState("");
   const [scope,filter] = useState("Todas");
   const [selected,expand] = useState<number>();
-  const [dialog,open] = useState<{action:Operation;row?:KeyRow}>();
+  const [dialog,open] = useState<{action:Operation;row?:KeyRow;entry?:BookEntry}>();
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/admin/users/keys"+(personId ? "?user="+personId : ""), {signal:controller.signal,cache:"no-store"})
@@ -29,7 +30,7 @@ export function KeyPanel({personId}:{personId?:number}) {
   },[personId]);
   if (failed) return <p role="alert">No se pudo consultar el inventario. <button className="link" onClick={() => location.reload()}>Recargar</button></p>;
   if (!inventory) return <p role="status">Consultando llaves…</p>;
-  const {keys,people,logs} = inventory;
+  const {keys,people,logs,entries} = inventory;
   const person = people.find(p => p.id === personId);
   const byId = new Map(people.map(p => [p.id,p]));
   const rows = keys.filter(k => !personId || k.holderId === personId && k.state !== "replaced")
@@ -68,8 +69,8 @@ export function KeyPanel({personId}:{personId?:number}) {
         <div><a className="link" href={base}>← Gestión de usuarios</a><h1>Llaves del club</h1></div>}
       <div className="tools">
         {person?.eligible && !!available.length && !rows.some(k=>openLoss(k.state)) && <button className="btn btn-accent" onClick={()=>open({action:"deliver"})}>Entregar llave</button>}
-        {person?.eligible && pending.length>0 && <button className="btn" onClick={()=>open({action:"none"})}>Confirmar sin llave</button>}
-        {(!personId || person?.eligible || person?.former) && <button className="btn btn-accent" onClick={()=>open({action:personId?"initial":"register"})}>
+        {person?.eligible && !entries.length && pending.length>0 && <button className="btn" onClick={()=>open({action:"none"})}>Confirmar sin llave</button>}
+        {(!personId || !entries.length && (person?.eligible || person?.former)) && <button className="btn btn-accent" onClick={()=>open({action:personId?"initial":"register"})}>
           {personId ? "Registrar custodia existente" : "+ Registrar llave"}</button>}
       </div>
     </header>
@@ -80,6 +81,12 @@ export function KeyPanel({personId}:{personId?:number}) {
         <small>{s==="Por devolver"?"Incluidas en entregadas":s==="Entregadas"?"Custodias de usuarios":s==="Todas"?"Inventario del club":"Listas para entregar"}</small>
       </button>)}
     </div>}
+    {!!entries.length && <section className="card space-y-3">
+      <header className="bar"><h2>Libro de socios · {entries.length} por revisar</h2>
+        {!personId && <button className="btn" aria-pressed={mode==="Libro"} onClick={()=>{setMode(mode==="Libro"?"Inventario":"Libro");search("");}}>
+          {mode==="Libro"?"Volver al inventario":"Revisar anotaciones"}</button>}</header>
+      <p>Comprueba el reverso con el titular antes de confirmar. Estas anotaciones aún no cuentan como custodias.</p>
+    </section>}
     <nav className="tools">
       {(personId?["Inventario","Movimientos"]:["Inventario","Movimientos","Sin verificar"]).map(m=>
         <button key={m} className="pill" aria-pressed={mode===m} onClick={()=>{setMode(m);search("");filter("Todas");}}>
@@ -94,7 +101,19 @@ export function KeyPanel({personId}:{personId?:number}) {
         {Object.keys(filters).map(s=><option key={s} value={s}>{s} · {rows.filter(filters[s]).length}</option>)}
       </select>}
     </div>}
-    {mode==="Sin verificar" ? <section className="card space-y-3">
+    {(mode==="Libro" || personId && mode==="Inventario") && entries.filter(e=>matches(e.reference,e.userId,null)).map(e=>{
+      const owner = byId.get(e.userId);
+      return <article className="card space-y-2" key={e.sourceRow}>
+        <div className="bar"><strong className="number text-lg">{e.reference}</strong><small>Libro · fila {e.sourceRow}</small></div>
+        <a className="link" href={href(e.userId)}>{owner ? name(owner) : "ID "+e.userId}</a>
+        {e.duplicate && <p role="alert">La referencia aparece en dos fichas. Contrasta ambas antes de decidir.</p>}
+        <div className="tools">
+          <button className="btn btn-accent" onClick={()=>open({action:"initial",entry:e})}>Validar custodia</button>
+          <button className="btn" onClick={()=>open({action:"dismiss",entry:e})}>Archivar con motivo</button>
+        </div>
+      </article>;
+    })}
+    {mode==="Libro" ? null : mode==="Sin verificar" ? <section className="card space-y-3">
       <h2>Revisión inicial del censo</h2>
       <p>Abre cada ficha para registrar una custodia o confirmar que la persona no tiene llave.</p>
       {pending.filter(p=>matches(null,p.id,null)).map(p=><a className="link block" key={p.id} href={href(p.id)}>{name(p)} →</a>)}

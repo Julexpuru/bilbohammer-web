@@ -5,7 +5,9 @@ import { inCustody, operations, states, type KeyPerson, type KeyRow, type Operat
 import { today } from "@/lib/membership";
 import { post } from "./directory-model";
 
-export function KeyDialog({action,row,person,people,keys,onClose}:{
+import type { BookEntry } from "@/lib/club-keys";
+export function KeyDialog({action,row,person,people,keys,entry,onClose}:{
+  entry?:BookEntry;
   action:Operation;row?:KeyRow;person?:KeyPerson;people:KeyPerson[];keys:KeyRow[];onClose:()=>void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -13,8 +15,8 @@ export function KeyDialog({action,row,person,people,keys,onClose}:{
   const [op,choose] = useState(action);
   const [keyId,setKey] = useState(row?.id);
   const key = keys.find(k=>k.id===keyId);
-  const [reference,setReference] = useState(action==="replace"?"":row?.reference || "");
-  const [id,select] = useState(person?.id || row?.holderId);
+  const [reference,setReference] = useState(action==="replace"?"":entry?.reference || row?.reference || "");
+  const [id,select] = useState(entry?.userId || person?.id || row?.holderId);
   const target = people.find(p=>p.id===id);
   const [reason,explain] = useState("");
   const [external,identify] = useState(row?.external || "");
@@ -28,8 +30,8 @@ export function KeyDialog({action,row,person,people,keys,onClose}:{
   const choosing = op==="deliver" || op==="initial" || correcting && inCustody(state);
   const service = op==="external" || correcting && state==="external";
   const additional = (choosing || op==="replace" || op==="keep") && !!id && keys.some(k=>k.holderId===id && inCustody(k.state) && k.id!==keyId);
-  const editable = !key && op!=="none" && op!=="deliver" || correcting || op==="replace";
-  const reasonRequired = additional || service || correcting || op==="retire" || op==="claim";
+  const editable = !key && op!=="none" && op!=="deliver" && op!=="dismiss" || correcting || op==="replace";
+  const reasonRequired = additional || service || correcting || op==="retire" || op==="claim" || op==="dismiss";
   const historical = correcting || op==="initial" || op==="register";
   useEffect(()=>{ref.current?.showModal();},[]);
   async function submit(e:FormEvent) {
@@ -38,7 +40,7 @@ export function KeyDialog({action,row,person,people,keys,onClose}:{
     if (!review) {fail("");confirm(true);ref.current?.scrollTo(0,0);return;}
     saving(true);
     try {
-      await post("keys",{requestId,action:op,keyId:key?.id??null,version:key?.version??null,
+      await post("keys",{requestId,sourceRow:entry?.sourceRow,action:op,keyId:key?.id??null,version:key?.version??null,
         userId:target?.id??null,userVersion:target?.version??null,reference,reason,external,extra,date:date||null,state});
       if (person) location.replace(location.pathname+"?tab=llaves");
       else location.reload();
@@ -47,6 +49,9 @@ export function KeyDialog({action,row,person,people,keys,onClose}:{
   return <dialog ref={ref} className="movement" aria-labelledby="key-title" onCancel={e=>{e.preventDefault();if(!busy)onClose();}}>
     <form className="space-y-4" onSubmit={submit}>
       <h2 id="key-title">{review?"Confirmar · ":""}{operations[op]}</h2>
+      {entry && <p>Libro · fila {entry.sourceRow} · {entry.reference}</p>}
+      {op==="dismiss" && <p>Se conservará la anotación original sin crear ni modificar una custodia.</p>}
+      {entry && op==="initial" && <label><input required disabled={review} type="checkbox"/> He comprobado la referencia y el titular.</label>}
       {row && <p>Llave <strong>{row.reference}</strong> · {states[row.state]} {row.external}</p>}
       {action==="register" && <label>Tipo de registro<select disabled={review} value={op} onChange={e=>{
         choose(e.target.value as Operation);status("available");when(e.target.value==="initial"?"":today());authorize(false);
@@ -60,7 +65,7 @@ export function KeyDialog({action,row,person,people,keys,onClose}:{
       {(correcting||op==="register") && <label>Situación comprobada<select disabled={review} value={state} onChange={e=>status(e.target.value as KeyRow["state"])}>
         {(["available","review","lost","retired","held","due","external"] as const).filter(s=>correcting||!["held","due","external"].includes(s))
           .map(s=><option key={s} value={s}>{states[s]}</option>)}</select></label>}
-      {choosing && !person ? <label>Titular<select disabled={review} required value={id??""} onChange={e=>{select(Number(e.target.value));authorize(false);}}>
+      {choosing && !person && !entry ? <label>Titular<select disabled={review} required value={id??""} onChange={e=>{select(Number(e.target.value));authorize(false);}}>
         <option value="">Selecciona una persona</option>
         {people.filter(p=>p.eligible || p.former && (op==="initial" || state==="due")).sort((a,b)=>a.label.localeCompare(b.label,"es")).map(p=>
           <option value={p.id} key={p.id}>{p.label} · {p.number?"#"+p.number:"Sin número"} · ID {p.id}</option>)}
@@ -73,8 +78,8 @@ export function KeyDialog({action,row,person,people,keys,onClose}:{
       {op==="keep" && <p>Se mantendrá la fecha de entrega original y se cerrará la devolución pendiente.</p>}
       {op==="recover" && <p>Quedará en revisión hasta comprobar que se puede volver a utilizar.</p>}
       {correcting && <p>Se guardará un movimiento de rectificación. Comprueba el titular y la situación física.</p>}
-      <label>{correcting?"Fecha original de custodia":"Fecha efectiva"}{historical && " · dejar vacía si se desconoce"}
-        <input type="date" readOnly={review} required={!historical} max={today()} value={date} onChange={e=>when(e.target.value)}/></label>
+      {op!=="dismiss" && <label>{correcting?"Fecha original de custodia":"Fecha efectiva"}{historical && " · dejar vacía si se desconoce"}
+        <input type="date" readOnly={review} required={!historical} max={today()} value={date} onChange={e=>when(e.target.value)}/></label>}
       {reasonRequired && <label>Motivo breve, sin datos sensibles<textarea required maxLength={240} readOnly={review} value={reason} onChange={e=>explain(e.target.value)}/></label>}
       {error && <p role="alert">{error}</p>}
       <div className="tools">

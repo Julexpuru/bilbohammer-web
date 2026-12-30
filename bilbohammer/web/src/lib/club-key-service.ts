@@ -7,6 +7,7 @@ import { cleanRef, inCustody, openLoss, operations, transitions, type Operation 
 type Tx = Prisma.TransactionClient;
 const id = z.number().int().positive().max(2147483647);
 export const keyInput = z.object({
+  sourceRow:id.optional(),
   requestId:z.string().uuid(), action:z.enum(Object.keys(operations) as [Operation,...Operation[]]),
   keyId:id.nullable(), version:id.nullable(), userId:id.nullable(), userVersion:z.string().datetime().nullable(),
   reference:z.string().max(64).transform(cleanRef), external:z.string().trim().max(100),
@@ -42,6 +43,19 @@ export async function changeKey(tx:Tx, actorId:number, input:z.infer<typeof keyI
   if (prior) {
     check(prior.actorId === actorId && prior.action === operations[action], "Solicitud ya utilizada.");
     return true;
+  }
+  const entry = input.sourceRow ? await tx.keyBookEntry.findUnique({where:{sourceRow:input.sourceRow}}) : null;
+  if (input.sourceRow || action === "dismiss") {
+    check(entry && !entry.resolutionId && entry.userId === userId && !keyId &&
+      (action === "initial" || action === "dismiss"),"La anotación ya se revisó o no corresponde a esta ficha.");
+    if (action === "dismiss") {
+      check(reason,"Explica por qué se archiva la anotación.");
+      const movement = await tx.keyMovement.create({data:{requestId,actorId,userId,action:operations.dismiss,
+        reference:entry.reference,reason,effective:new Date(today())}});
+      await tx.keyBookEntry.update({where:{sourceRow:entry.sourceRow},data:{resolutionId:movement.id}});
+      return true;
+    }
+    check(!/[?¿]/.test(input.reference) && !/^pendiente/i.test(input.reference),"Comprueba la referencia física y retira las notas de duda.");
   }
   const key = keyId ? await tx.clubKey.findUnique({where:{id:keyId}}) : null;
   check((!keyId || key) && (key?.version ?? null) === input.version,"La llave ha cambiado. Recarga el inventario.");
@@ -121,7 +135,8 @@ export async function changeKey(tx:Tx, actorId:number, input:z.infer<typeof keyI
     await tx.keyMovement.create({data:{...log,requestId:requestId+"-prior",keyId:key.id,userId:key.holderId,
       reference:key.reference,action:"Rectificar titular anterior"}});
   }
-  await tx.keyMovement.create({data:{...log,keyId:saved.id,userId:target,reference:saved.reference,state:saved.state,
+  const movement = await tx.keyMovement.create({data:{...log,keyId:saved.id,userId:target,reference:saved.reference,state:saved.state,
     external:external ?? key?.external,reason:replacing ? ["Sustituye a "+key?.reference,log.reason].filter(Boolean).join(" · ") : log.reason}});
+  if (entry) await tx.keyBookEntry.update({where:{sourceRow:entry.sourceRow},data:{resolutionId:movement.id}});
   return true;
 }

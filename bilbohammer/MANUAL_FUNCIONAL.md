@@ -126,6 +126,8 @@ En Gestión de usuarios, abre **Llaves** para consultar el inventario o entra en
 
 El historial privado registra fecha efectiva, momento de registro y responsable. Evita datos sensibles en el motivo. Las referencias quedan fuera del CSV, del historial general y de los perfiles públicos.
 
+**Revisar el libro de socios.** En Llaves, pulsa «Revisar anotaciones» o abre la ficha correspondiente. Una anotación pendiente solo es visible para los gestores y no cuenta como entrega. Contrasta el reverso con el titular, corrige el texto si contiene dudas y usa «Validar custodia». Si consta en dos fichas, comprueba ambas. Usa «Archivar con motivo» cuando la anotación sea errónea o ya esté registrada. La fila original se conserva y el archivo no acredita una devolución física.
+
 ### 4.3 Gestion documental (`/admin/gestion-documental`)
 - Vista protegida para junta/admin que por ahora solo muestra un mensaje informando que los flujos de actas y archivos internos se definiran mas adelante.
 

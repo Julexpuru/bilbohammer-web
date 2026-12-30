@@ -281,7 +281,18 @@ model ClubKey {
   @@index([holderId])
 }
 
+model KeyBookEntry {
+  sourceRow    Int          @id
+  reference    String
+  userId       Int
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  importedAt   DateTime     @default(now())
+  resolutionId Int?         @unique
+  resolution   KeyMovement? @relation(fields: [resolutionId], references: [id], onDelete: Restrict)
+}
+
 model KeyMovement {
+  bookEntry  KeyBookEntry?
   id         Int       @id @default(autoincrement())
   requestId  String    @unique
   keyId      Int?
@@ -303,6 +314,7 @@ model KeyMovement {
 }
 
 model User {
+  keyEntries    KeyBookEntry[]
   clubKeys      ClubKey[]
   keyOperations KeyMovement[] @relation("KeyActor")
   keyHistory    KeyMovement[] @relation("KeyUser")

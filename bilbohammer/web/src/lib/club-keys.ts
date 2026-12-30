@@ -6,6 +6,7 @@ export const states: Record<KeyState, string> = {
   retired: "Retirada", review: "En revisión",
 };
 export const operations = {
+  dismiss: "Archivar anotación del libro",
   register: "Registrar llave", initial: "Registrar custodia existente", none: "Confirmar sin llave",
   deliver: "Entregar", external: "Entregar a mantenimiento", claim: "Solicitar devolución",
   keep: "Confirmar continuidad", receive: "Registrar devolución", loss: "Registrar pérdida",
@@ -13,6 +14,7 @@ export const operations = {
   retire: "Retirar de circulación", correct: "Rectificar", verify: "Confirmar disponibilidad",
 };
 export type Operation = keyof typeof operations;
+export type BookEntry = {sourceRow:number; reference:string; userId:number; duplicate:boolean};
 export const transitions: Record<KeyState, Partial<Record<Operation, KeyState>>> = {
   available: {deliver:"held", external:"external", retire:"retired"},
   held: {claim:"due", receive:"available", loss:"lost"},

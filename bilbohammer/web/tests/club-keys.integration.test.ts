@@ -43,3 +43,23 @@ it.skipIf(!enabled)("serializa entregas y bajas, conserva el ID y exige continui
   expect(await current()).toMatchObject({state:"held",holderId:userId});
   expect(await prisma.keyMovement.count({where:{keyId:key.id}})).toBe(3);
 });
+
+it.skipIf(!enabled)("conserva dos filas iguales y permite validar una y archivar la otra",async()=>{
+  const uid = randomUUID();
+  const n = (await prisma.membershipPeriod.aggregate({_max:{memberNumber:true}}))._max.memberNumber ?? 0;
+  const users = await Promise.all([1,2].map(i=>prisma.user.create({data:{
+    email:uid+i+"@example.invalid",roles:["SOCIO","JUNTA"],memberships:{create:{memberNumber:n+i}},
+    memberRecord:{create:{memberNumber:n+i,firstName:"Demo",lastName:"Local"}},
+    keyEntries:{create:{sourceRow:n+i,reference:uid}},
+  }})));
+  const request = (i:number,action="initial")=>prisma.$transaction(tx=>changeKey(tx,users[0].id,keyInput.parse({
+    sourceRow:n+i+1,requestId:randomUUID(),action,date:null,userId:users[i].id,userVersion:users[i].updatedAt.toISOString(),
+    keyId:null,version:null,state:"available",reference:uid,external:"",reason:"Duplicidad verificada",extra:false,
+  })));
+  await request(0);
+  await expect(request(0)).rejects.toThrow(/revisó/);
+  await expect(request(1)).rejects.toThrow(/ya existe/);
+  await request(1,"dismiss");
+  expect(await prisma.keyBookEntry.count({where:{reference:uid,resolutionId:{not:null}}})).toBe(2);
+  expect(await prisma.clubKey.count({where:{reference:uid}})).toBe(1);
+});

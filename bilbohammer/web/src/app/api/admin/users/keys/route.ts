@@ -14,9 +14,10 @@ export async function GET(req:Request) {
   const raw = new URL(req.url).searchParams.get("user");
   const user = raw ? Number(raw) : undefined;
   if (raw && (!user || !Number.isSafeInteger(user) || user < 1 || user > 2147483647)) return Response.json({}, {status:400});
-  const [keys,logs,users] = await prisma.$transaction([
+  const [keys,logs,book,users] = await prisma.$transaction([
     prisma.clubKey.findMany({where:user ? {OR:[{holderId:user},{state:"available"}]} : {}}),
     prisma.keyMovement.findMany({where:{userId:user},orderBy:{id:"desc"},omit:{requestId:true}}),
+    prisma.keyBookEntry.findMany({orderBy:{sourceRow:"asc"}}),
     prisma.user.findMany({where:{id:user},select:{id:true,updatedAt:true,email:true,name:true,roles:true,membershipUntil:true,
       memberRecord:{select:{firstName:true,lastName:true,memberNumber:true}},
       memberships:{where:{voided:false},select:{memberNumber:true,ended:true}}}}),
@@ -29,7 +30,11 @@ export async function GET(req:Request) {
       former:!number && u.memberships.some(m=>m.ended),
       checked:[operations.none,operations.receive].some(action=>action===logs.find(l => l.userId === u.id)?.action)};
   });
-  return Response.json({keys,logs,people},{headers:{"Cache-Control":"private, no-store"}});
+  const entries = book.filter(e=>!e.resolutionId && (!user || e.userId===user)).map(e=>({
+    sourceRow:e.sourceRow,userId:e.userId,reference:e.reference,
+    duplicate:book.some(b=>b.sourceRow!==e.sourceRow && b.reference===e.reference),
+  }));
+  return Response.json({keys,logs,people,entries},{headers:{"Cache-Control":"private, no-store"}});
 }
 
 export async function POST(req:Request) {
