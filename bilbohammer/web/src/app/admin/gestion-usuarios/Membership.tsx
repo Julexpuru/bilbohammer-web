@@ -133,6 +133,11 @@ export function MovementForm({ person:p, period, action, rows, close, remember }
       {p && <p><strong>{title(p)} · ID {p.id}</strong> · {p.email}{p.memberNumber && " · N.º " + num(p.memberNumber)}</p>}
       {p?.issue && <p role="alert">{p.issue}. Verifica la pertenencia al censo.</p>}
       {p && !p.isActive && <p role="alert">La cuenta seguirá desactivada.</p>}
+      {!!p?.keys.length && (leaving || joining || action === "undo") && <p className="card">
+        Llaves · {p.keys.map(k => k.reference).join(", ")}. {leaving
+          ? "Las llaves en custodia quedarán pendientes de devolución. Se conservan las incidencias."
+          : "Revisa las custodias en Llaves. El reingreso no cancela las devoluciones pendientes."}
+      </p>}
       {period && <p>{oldNumber ? "Último periodo" : "Periodo"} n.º {num(period.memberNumber)} · {date(period.started,period.legacy)} — {period.ended ? date(period.ended) : "vigente"}</p>}
       {joining && <>
         {!p && <label>Correo de acceso<input required type="email" readOnly={review} value={email} onChange={e => setEmail(e.target.value)} /></label>}

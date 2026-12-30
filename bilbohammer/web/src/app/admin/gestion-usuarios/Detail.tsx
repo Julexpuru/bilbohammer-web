@@ -7,7 +7,9 @@ import { Copy, Emails, History, Identity, useUnsaved } from "./common";
 import { Membership, type Period } from "./Membership";
 import type { Person } from "./table-config";
 
-const tabs = { resumen: "Resumen", datos: "Datos administrativos", membresia: "Membresía", perfil: "Perfil público", acceso: "Acceso y permisos", historial: "Historial" };
+import { states } from "@/lib/club-keys";
+import { KeyPanel } from "./KeyPanel";
+const tabs = { resumen: "Resumen", datos: "Datos administrativos", membresia: "Membresía", llaves:"Llaves", perfil: "Perfil público", acceso: "Acceso y permisos", historial: "Historial" };
 const date = (value: string) => value ? formatClubDateTime(value, { dateStyle: "medium" }) : "Sin registrar";
 
 function Activation({ p }: { p: Person }) {
@@ -147,7 +149,7 @@ export function Detail({ p, self, games, factions, initialTab, periods = [], isA
         <div>{p.isActive ? "● Cuenta activa" : "Cuenta desactivada"}</div></div>
     </header>
     {p.system && <p>Cuenta del sistema protegida. Solo consulta.</p>}
-    <nav className="tools">{Object.entries(tabs).map(([k,v]) =>
+    <nav className="tools">{Object.entries(tabs).filter(([k]) => k !== "llaves" || !p.system).map(([k,v]) =>
       <button className="pill" key={k} aria-pressed={tab === k} onClick={() => go(k)}>{v}</button>)}</nav>
     {success && <p role="status">Cambios guardados.</p>}
     {editing ? <form onSubmit={save} className="card space-y-4">
@@ -183,7 +185,12 @@ export function Detail({ p, self, games, factions, initialTab, periods = [], isA
         <button className="btn btn-accent" disabled={!dirty || busy}>{busy ? "Guardando…" : review ? "Confirmar cambios" : "Revisar cambios"}</button>
       </div>
     </form> : <>
-      {tab === "resumen" && <><div className="panels">{membership}{access}{admin}{contact}{profile}</div><History id={p.id} preview /></>}
+      {tab === "resumen" && <><div className="panels">{membership}{!p.system && <section className="card space-y-3">
+        <h2>Llaves</h2>{p.keys.map(k => <p key={k.reference}>{k.reference} · {states[k.state]}</p>)}
+        {!p.keys.length && <p>Sin custodias registradas</p>}
+        <button className="btn" onClick={() => go("llaves")}>Consultar llaves</button>
+      </section>}{access}{admin}{contact}{profile}</div><History id={p.id} preview /></>}
+      {tab === "llaves" && !p.system && <KeyPanel personId={Number(p.id)} />}
       {tab === "membresia" && <Membership p={p} periods={periods} self={self} admin={isAdmin} open={autoOpen} />}
       {tab === "datos" && <div className="panels">{admin}{contact}</div>}
       {tab === "perfil" && profile}

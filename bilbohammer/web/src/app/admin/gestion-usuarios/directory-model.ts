@@ -15,6 +15,8 @@ export const metrics = {
 export const quick = {
   "Cuentas web": metrics["Cuentas web"], Socios: numbered, Amigos: (p: Person) => role(p, "AMIGO"), Junta: (p: Person) => role(p, "JUNTA"),
   "Antiguos socios": (p: Person) => p.former,
+  "Con llaves": (p: Person) => p.keys.some(k => k.state === "held" || k.state === "due"),
+  "Por devolver": (p: Person) => p.keys.some(k => k.state === "due"),
   "Requiere revisión": (p: Person) => !!p.issue,
   "Sin contraseña local": metrics["Sin contraseña local"], Desactivadas: metrics.Desactivadas,
 };

@@ -19,7 +19,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: (fn: (tx: typeof db) =>
 const actor = { id: 8, roles: ["JUNTA"], isActive: true };
 const period = { id: 7, memberNumber: 3, started: null, ended: null };
 const user = { id: 5, email: "example@example.org", roles: ["SOCIO","JUNTA","ADMIN","REDACTOR"],
-  updatedAt: new Date(), memberships: [period], memberRecord: { memberNumber: 3 } };
+  updatedAt: new Date(), memberships: [period], memberRecord: { memberNumber: 3 }, clubKeys: [] };
 const leave = { action: "leave", date: today(), keepEditor: true, reason: null, note: "", userId: 5, version: user.updatedAt.toISOString() };
 const body = { requestId: crypto.randomUUID(), expected: 3, operation: leave };
 const send = (payload: object) => POST(new Request("https://example.org", { method:"POST", body:JSON.stringify(payload) }));

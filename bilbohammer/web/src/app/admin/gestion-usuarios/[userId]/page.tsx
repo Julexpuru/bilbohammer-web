@@ -4,6 +4,7 @@ import { extractRoles } from "@/lib/roles";
 import { isMailConfigured } from "@/lib/mailer";
 import { ClubMail } from "../common";
 import { prisma } from "@/lib/prisma";
+import { keyManager } from "@/lib/club-key-service";
 import { directorySelect, serializeUsers } from "../table-config";
 import { Detail } from "../Detail";
 
@@ -11,7 +12,7 @@ export default async function PersonPage({ params, searchParams }: {
   params: { userId: string }; searchParams: { tab?: string };
 }) {
   const session = await auth();
-  if (!session?.user || !extractRoles(session).some(role => role === "ADMIN" || role === "JUNTA")) {
+  if (!session?.user || !extractRoles(session).some(role => role === "ADMIN" || role === "JUNTA") || !await keyManager(prisma,Number(session.user.id))) {
     return <section className="card"><h1>Acceso restringido</h1></section>;
   }
   const id = Number(params.userId);

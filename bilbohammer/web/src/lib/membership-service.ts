@@ -1,6 +1,7 @@
 import type { Prisma, Rol } from "@prisma/client";
 import { z } from "zod";
 import { isSystemAccount } from "@/constants/system-users";
+import { markDue } from "./club-key-service";
 import { corrections, firstFree, membershipIssue, reasons, today } from "./membership";
 
 type Tx = Prisma.TransactionClient;
@@ -76,7 +77,7 @@ export async function move(tx: Tx, actorId: number, data: z.infer<typeof input>)
   check(userId, "Cuenta incorrecta.");
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
   const user = await tx.user.findUnique({ where: { id: userId }, select: {
-    memberRecord: true, updatedAt: true, membershipUntil: true, roles: true, email: true,
+    memberRecord: true, updatedAt: true, membershipUntil: true, roles: true, email: true, clubKeys:true,
     memberships: { where: { voided: false }, orderBy: { id: "desc" } },
   } });
   check(user && !isSystemAccount(user.email), "Cuenta inexistente o protegida.");
@@ -171,6 +172,7 @@ export async function move(tx: Tx, actorId: number, data: z.infer<typeof input>)
     if (number !== activeNumber) await tx.memberRecord.update({ where: { userId }, data: { memberNumber: activeNumber } });
     if (!activeNumber) await tx.passwordActivation.deleteMany({ where: { userId } });
   }
+  if (number && !activeNumber) await markDue(tx,user.clubKeys,actorId,data.requestId,effective);
   await tx.user.update({ where: { id: userId }, data: {
     receivedChangeLogs: { create: { adminId: actorId, changes: [{ field: "membership" }] } },
     roles: [...roles], membershipSince: since, membershipUntil: until, updatedAt: new Date(Math.max(Date.now(), user.updatedAt.getTime()+1)),

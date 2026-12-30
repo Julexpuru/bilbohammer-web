@@ -112,6 +112,20 @@ El número vigente y el mes y año del alta actual se consultan en Mi perfil. La
 6. Los cambios propios requieren a otro gestor. «Requiere revisión» señala discrepancias entre número, rol, baja y periodo. Una invitación antigua puede dar SOCIO sin número. Tras verificar la identidad, completar la incorporación desde la ficha. Ante datos contradictorios o posibles duplicados, revisar antes de registrar cambios.
   - En «Invitar», «Amigo» permite copiar el enlace público reutilizable a `/register`. No genera una invitación ni requiere correo previo. «Socio» conserva el enlace de un solo uso vinculado al correo. Se comparte en privado y la junta completa la ficha censal tras el registro.
 
+#### Llaves del club
+
+En Gestión de usuarios, abre **Llaves** para consultar el inventario o entra en la pestaña **Llaves** de una ficha. Junta gestiona las operaciones, habitualmente a través de Presidencia. Administración puede prestar asistencia con las mismas acciones. Se permite tramitar las propias custodias. La solicitud se hace personalmente a Presidencia.
+
+1. **Revisión inicial.** Copia la referencia del reverso como texto, incluidos ceros y separadores. Una inscripción compuesta identifica una sola unidad. Busca también sus fragmentos antes de registrarla. Si no está clara, deja la llave en revisión y contrasta el dato con Presidencia. No deduzcas disponibilidad por un hueco en la numeración ni por una celda vacía.
+2. **Registro.** Usa «Registrar custodia existente» si ya se entregó, con la fecha original si se conoce. En «Sin verificar», abre la ficha para confirmar que no tiene llave si lo has comprobado. Carecer de llave es normal. Para mantenimiento usa la custodia externa, indicando el servicio y el motivo sin crear una cuenta.
+3. **Consulta.** Busca por referencia, nombre, `#42` para el número vigente, `id:42` para la cuenta permanente o `llave:004/0123456789` para una referencia exacta. «Entregadas» incluye las pendientes de devolución. Consulta los movimientos por llave o por ficha.
+4. **Entrega.** Comprueba referencia y titular, revisa y confirma. Una llave adicional exige autorización expresa y motivo. El acceso a la web es independiente de la custodia. En Mi perfil cada persona ve sus propias custodias e incidencias abiertas.
+5. **Baja y devolución.** La baja libera el número y deja las custodias pendientes. También puedes solicitar la devolución sin tramitar una baja. Confirma la recepción física antes de devolver la llave al inventario. Si la persona reingresa conservándola, usa «Confirmar continuidad». Al anular una baja revisa también las llaves.
+6. **Pérdida.** Registra el extravío, avisa al edificio por el canal habitual y confirma la notificación. La web no envía mensajes ni desactiva accesos. Al entregar la reposición indica la nueva referencia. Si aparece la extraviada, registra su recuperación y verifica su disponibilidad antes de volver a entregarla.
+7. **Rectificación.** Revisa el historial y registra el estado correcto con motivo. Los movimientos anteriores se conservan. Si otra persona ha modificado la ficha o la llave, recarga y comprueba la situación antes de confirmar de nuevo.
+
+El historial privado registra fecha efectiva, momento de registro y responsable. Evita datos sensibles en el motivo. Las referencias quedan fuera del CSV, del historial general y de los perfiles públicos.
+
 ### 4.3 Gestion documental (`/admin/gestion-documental`)
 - Vista protegida para junta/admin que por ahora solo muestra un mensaje informando que los flujos de actas y archivos internos se definiran mas adelante.
 

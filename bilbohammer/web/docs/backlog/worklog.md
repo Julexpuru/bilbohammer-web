@@ -4,6 +4,8 @@ Registro cronologico breve de trabajo realizado o contexto consolidado.
 
 ## 2026-12-30
 
+- BH-033 · Inventario progresivo, custodias e incidencias en la rama `bh-033`. Integración con bajas, reingresos, ficha y Mi perfil. Migración probada sobre BH-032 y validación con datos ficticios. Sin carga del libro ni despliegue. BH-037 sigue separada.
+
 - Gestión de usuarios · «Invitar» permite copiar el registro público de amigos junto a la invitación nominal de socios. El formulario de incorporación sigue pendiente en BH-037.
 
 - BH-032 · Altas, bajas, reingresos, periodos y último inicio de sesión en la rama local `bh-032`. Validación con cuentas ficticias, PostgreSQL aislado y Chrome. BH-037 permanece aparte. Publicada en Render con `8ff4847`. Censo verificado sin discrepancias. Cerrada por indicación del usuario. El siguiente paso es el análisis de BH-033.

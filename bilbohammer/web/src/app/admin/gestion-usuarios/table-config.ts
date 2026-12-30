@@ -1,7 +1,10 @@
 import { membershipIssue } from "@/lib/membership";
 import { isSystemAccount } from "@/constants/system-users";
+import { inCustody, openLoss } from "@/lib/club-keys";
+import type { KeyState } from "@prisma/client";
 
 export const directorySelect = {
+  clubKeys:{select:{reference:true,state:true}},
   id: true, email: true, name: true, nick: true, roles: true, etiquetas: true,
   avatarUrl: true, oauthAvatarUrl: true, image: true, passwordHash: true,
   isActive: true, lastLoginAt: true, createdAt: true, updatedAt: true,
@@ -21,7 +24,9 @@ export function serializeUsers(users: Record<string, unknown>[]) {
     const periods = user.memberships as { memberNumber: number; ended: Date | null }[] | undefined;
     const current = periods?.find(m => !m.ended);
     const system = isSystemAccount(email);
+    const keys = (user.clubKeys ?? []) as {reference:string;state:KeyState}[];
     return {
+      keys: keys.filter(k => inCustody(k.state) || openLoss(k.state)),
       id: value("id"), name: value("name"), nick: value("nick"), email,
       avatar: value("avatarUrl") || value("oauthAvatarUrl") || value("image"),
       roles: value("roles"), etiquetas: value("etiquetas"), descripcion: value("descripcion"),

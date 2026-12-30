@@ -1,5 +1,6 @@
 ﻿// Server Component
 import { prisma } from "@/lib/prisma";
+import { states } from "@/lib/club-keys";
 import dynamic from "next/dynamic";
 import { GamesSection } from "@/components/profile/GamesSection";
 import { EventsTabs } from "@/components/profile/EventsTabs";
@@ -20,7 +21,7 @@ const normalizeRoles = (value: unknown): string[] => {
 
 export default async function Page() {
   const session = await auth();
-  if (!session?.user?.email) {
+  if (!session?.user?.email || !Number.isSafeInteger(Number(session.user.id))) {
     return (
       <div className="container mx-auto max-w-5xl px-4 py-6">
         <h1 className="text-2xl font-bold">Mi Perfil</h1>
@@ -30,8 +31,9 @@ export default async function Page() {
   }
 
   const user = await prisma.user.findUnique({
-    where: { email: session.user.email },
+    where: { id: Number(session.user.id) },
     include: {
+      clubKeys:{where:{state:{in:["held","due","lost","notified"]}},select:{reference:true,state:true,since:true}},
       accounts: true,
       memberRecord: { select: { memberNumber: true } },
       games: {
@@ -182,6 +184,12 @@ export default async function Page() {
         <div className="mt-2 text-sm whitespace-pre-wrap opacity-90">{description || "Sin descripción."}</div>
       </section>
 
+      {user.isActive && !!user.clubKeys.length && <section className="card space-y-2">
+        <h2 className="text-lg font-semibold">Mis llaves</h2>
+        {user.clubKeys.map(k => <p key={k.reference}>{k.reference} · {states[k.state]}
+          {k.since && " · Desde el "+k.since.toISOString().slice(0,10).split("-").reverse().join("/")}</p>)}
+        <p className="text-sm">Para devolver una llave o comunicar una pérdida, contacta con Presidencia.</p>
+      </section>}
       <GamesSection games={gamesForView as any} />
 
       <EventsTabs organized={eventsOrganized} participated={eventsParticipated} />

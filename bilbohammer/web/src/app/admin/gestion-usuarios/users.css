@@ -54,7 +54,23 @@
 .people .movement :is(input:not([type=checkbox]),textarea,select) { display: block; width: 100%; margin-top: .35rem; }
 .people .movement :is(input[readonly],textarea[readonly],select:disabled) { background: var(--tint); opacity: 1; }
 .people .movement .tools { justify-content: flex-end; }
+.people .key-mobile { display: none; }
+.people .key-entry + .key-entry { border-top: 1px solid var(--hairline); }
+.people .key-row { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr) auto; gap: .8rem; padding: 1rem; }
+.people .key-state { display: flex; align-items: center; gap: .45rem; }
+.people .key-state::before { content: ""; flex: 0 0 .58rem; height: .58rem; border-radius: 50%; background: var(--accent); }
+.people .key-state[data-state=available]::before { background: #10b981; }
+.people .key-state:is([data-state=due],[data-state=review],[data-state=notified])::before { background: #ed9910; }
+.people .key-state[data-state=lost]::before { background: #e45252; }
+.people .key-state:is([data-state=retired],[data-state=replaced])::before { background: var(--muted); }
 @media (max-width: 800px) {
+  .people .key-filters { display: none; }
+  .people .key-mobile { display: block; }
+  .people .key-entry { border-radius: 1rem; border: 1px solid var(--hairline); background: var(--card); }
+  .people .key-row { grid-template-columns: minmax(0,1fr) auto; }
+  .people .key-state { grid-area: 2 / 1 / 3 / 3; }
+  .people .key-row > div { grid-column: 1 / -1; }
+  .people .key-row > button:last-child { grid-area: 1 / 2; }
   .people .panels, .people .roster { display: grid; grid-template-columns: minmax(0,1fr); gap: .8rem; }
   .people .roster { border: none; background: transparent; }
   .people .caption.line { display: none; }

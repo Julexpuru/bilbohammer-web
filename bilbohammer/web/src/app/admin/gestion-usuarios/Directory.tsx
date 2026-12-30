@@ -52,7 +52,7 @@ export function Directory({ rows, actions }: { rows: Person[]; actions: ReactNod
   return <main className="people space-y-5">
     <header className="bar">
       <div><div className="caption">Administración del club</div><h1>Gestión de usuarios</h1></div>
-      <div className="tools">{mode === "list" ? <><button className="btn btn-accent" onClick={() => add(true)}>+ Alta de socio</button>{actions}</> : mode === "history" &&
+      <div className="tools">{mode === "list" ? <><a href={base+"/llaves"} onClick={remember} className="btn">Llaves</a><button className="btn btn-accent" onClick={() => add(true)}>+ Alta de socio</button>{actions}</> : mode === "history" &&
         <button className="btn" onClick={() => show("list")}>← Directorio</button>}</div>
     </header>
     {adding && <MovementForm rows={rows} action="join" close={() => add(false)} remember={remember} />}
@@ -105,7 +105,9 @@ export function Directory({ rows, actions }: { rows: Person[]; actions: ReactNod
           const href = base + "/" + p.id;
           return <article className="line" key={p.id}>
             <a href={href} onClick={remember} className="number">{numbered(p) ? p.memberNumber.padStart(3,"0") : "—"}</a>
-            <a href={href} onClick={remember} className="hover:underline"><Identity p={p} /></a>
+            <a href={href} onClick={remember} className="hover:underline"><Identity p={p} />
+              {!!p.keys.length && <small>Llaves · {p.keys.some(k => k.state === "due") ? "Por devolver" : p.keys.length}</small>}
+            </a>
             <div className="mail"><Emails p={p} /></div>
             <div className="access"><strong className={p.isActive ? "ok" : "muted"}>● {p.isActive ? "Activa" : "Desactivada"}</strong>
               <div className="muted text-xs">{method(p)}</div></div>

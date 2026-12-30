@@ -255,7 +255,57 @@ model MembershipMovement {
   @@index([periodId, id])
 }
 
+enum KeyState {
+  available
+  held
+  due
+  external
+  lost
+  notified
+  replaced
+  retired
+  review
+}
+
+model ClubKey {
+  id        Int           @id @default(autoincrement())
+  reference String        @unique
+  state     KeyState
+  holderId  Int?
+  holder    User?         @relation(fields: [holderId], references: [id], onDelete: Restrict)
+  external  String?
+  since     DateTime?     @db.Date
+  version   Int           @default(1)
+  movements KeyMovement[]
+
+  @@index([holderId])
+}
+
+model KeyMovement {
+  id         Int       @id @default(autoincrement())
+  requestId  String    @unique
+  keyId      Int?
+  key        ClubKey?  @relation(fields: [keyId], references: [id], onDelete: Restrict)
+  actorId    Int
+  actor      User      @relation("KeyActor", fields: [actorId], references: [id], onDelete: Restrict)
+  userId     Int?
+  user       User?     @relation("KeyUser", fields: [userId], references: [id], onDelete: Restrict)
+  action     String
+  reference  String?
+  state      KeyState?
+  external   String?
+  effective  DateTime? @db.Date
+  recordedAt DateTime  @default(now())
+  reason     String?
+
+  @@index([userId, id])
+  @@index([keyId, id])
+}
+
 model User {
+  clubKeys      ClubKey[]
+  keyOperations KeyMovement[] @relation("KeyActor")
+  keyHistory    KeyMovement[] @relation("KeyUser")
   memberships MembershipPeriod[]
   membershipActions MembershipMovement[]
   memberRecord MemberRecord?
