@@ -6,6 +6,8 @@ export type Season = {
   start: string;
   end: string;
   grace: number;
+  playoffStart?: string;
+  playoffEnd?: string;
   groups: number;
   places: number;
   minimum: number;
@@ -45,6 +47,29 @@ export function groupAt(season: Season, player: string, day = "9999-12-31") {
     0,
   );
 }
+export function reportLimit(s: Season) {
+  const limit = new Date(s.end + "T12:00:00Z");
+  limit.setUTCDate(limit.getUTCDate() + s.grace);
+  return localDay(limit);
+}
+
+export function canPlayOn(s: Season, id: string, day: string) {
+  return (
+    day >= (s.playoffStart || s.end) &&
+    day <= localDay() &&
+    (!s.playoffEnd || day <= s.playoffEnd) &&
+    (!s.deadlines[id] || day <= s.deadlines[id])
+  );
+}
+
+export function playoffTab(s: Season | undefined, requested?: string) {
+  return (
+    s?.phase === "live" &&
+    (requested === "playoffs" ||
+      (!requested && (!s.playoffStart || localDay() >= s.playoffStart)))
+  );
+}
+
 export function qualifyingError(
   s: Season,
   players: string[],
@@ -54,9 +79,7 @@ export function qualifyingError(
   if (s.phase !== "open") return "La clasificatoria no está abierta.";
   if (day < s.start || day > s.end || day > localDay())
     return "Fecha fuera de la clasificatoria.";
-  const limit = new Date(s.end + "T12:00:00Z");
-  limit.setUTCDate(limit.getUTCDate() + s.grace);
-  if (sending && localDay() > localDay(limit))
+  if (sending && localDay() > reportLimit(s))
     return "Ha terminado el plazo de envío.";
   const [a, b] = players.map((p) => groupAt(s, p, day));
   if (!a || a !== b)
@@ -71,6 +94,46 @@ export function groupTables(s: Season, rows: LeagueStandingRow[]) {
     rows
       .filter((r) => groupAt(s, r.playerKey) === i + 1)
       .map((r, j) => ({ ...r, position: j + 1 })),
+  );
+}
+
+export function projectDraw(
+  s: Season,
+  tables: LeagueStandingRow[][],
+  active: string[],
+) {
+  const eligible = tables.map((group) =>
+    group.filter(
+      (r) =>
+        active.includes(r.playerKey) &&
+        !s.excluded.includes(r.playerKey) &&
+        r.played >= s.minimum,
+    ),
+  );
+  const main: string[] = [],
+    rest: string[] = [];
+  for (let i = 0; i < Math.max(...eligible.map((g) => g.length)); i++) {
+    for (const group of eligible) {
+      if (group[i]) (i < s.places ? main : rest).push(group[i].playerKey);
+    }
+  }
+  const secondary = s.consolation < 0 ? rest : rest.slice(0, s.consolation);
+  const draws = [
+    seeded(main, eligible.every((g) => g.length >= s.places) ? s.groups : 1),
+  ];
+  if (secondary.length > 1) draws.push(seeded(secondary, 1));
+  return draws;
+}
+
+export function roundLabel(remaining: number) {
+  return (
+    [
+      "Final",
+      "Semifinales",
+      "Cuartos de final",
+      "Octavos de final",
+      "Dieciseisavos",
+    ][remaining] ?? "Ronda de " + 2 ** (remaining + 1)
   );
 }
 

@@ -1,3 +1,4 @@
+import Playoffs, { displayDate } from "../Playoffs";
 import Roster from "./Roster";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,6 +18,8 @@ import {
   groupTables,
   localDay,
   resultsOf,
+  projectDraw,
+  reportLimit,
   type Season,
 } from "@/lib/league-season";
 import { manageLeague } from "./actions";
@@ -38,6 +41,7 @@ export default async function League({
     base = "/eventos/" + params.slug + "/competitivo";
   const session = await auth(),
     manage = await userCanEditEvent(session, id);
+  if (!manage) notFound();
   const e = await prisma.event.findUnique({
     where: { id },
     include: {
@@ -48,8 +52,7 @@ export default async function League({
       leagueLinksTo: manage,
     },
   });
-  if (!e || e.type !== "LEAGUE" || (!manage && e.status === "DRAFT"))
-    notFound();
+  if (!e || e.type !== "LEAGUE") notFound();
   const s = e.leagueSeason?.state as Season | undefined;
   const matches = await prisma.competitiveMatch.findMany({
     where: { eventId: id, kind: "LEAGUE", status: "APPROVED" },
@@ -96,13 +99,14 @@ export default async function League({
     </>
   );
   const reason = (
-    <input
-      required
-      className={input}
-      name="reason"
-      placeholder="Motivo o criterio aplicado"
-      maxLength={500}
-    />
+    <label className="grid gap-1 text-sm text-white/75">
+      Motivo (opcional)
+      <input
+        className={input + " min-w-0 text-white"}
+        name="reason"
+        maxLength={500}
+      />
+    </label>
   );
   const submit = (action: string, label: string) => (
     <button className={button} name="action" value={action}>
@@ -117,9 +121,25 @@ export default async function League({
     </form>
   );
   const games = s ? fixtures(s, resultsOf(matches)) : [];
-  const boards = ["Título", "Consolación"];
+  const boards = ["Playoffs", "Consolación"];
   const tables = s?.cut ?? (s ? groupTables(s, rows) : [rows]);
-  const show = s && (manage || s.phase !== "draft");
+  const show = s;
+  const active = e.registrations.map((r) =>
+    key({ ...r, displayName: r.playerName }),
+  );
+  const editable = s?.phase === "draft" || s?.phase === "open";
+  const projected =
+    s && editable ? projectDraw(s, tables, active) : (s?.draws ?? []);
+  const stateOf = (p: string, played: number) => {
+    if (projected[0]?.includes(p))
+      return editable ? "Playoffs · provisional" : "Playoffs";
+    if (projected[1]?.includes(p))
+      return editable ? "Consolación · provisional" : "Consolación";
+    if (!active.includes(p) || s?.excluded.includes(p))
+      return "Fuera de concurso";
+    if (s && played < s.minimum) return "Sin mínimo";
+    return "Fuera del corte";
+  };
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-4 text-white">
       <Link href={base} className="text-emerald-300">
@@ -184,11 +204,19 @@ export default async function League({
           <div className="grid gap-3 sm:grid-cols-3">
             {(
               [
-                ["start", "Inicio", s?.start ?? localDay(e.startsAt)],
-                ["end", "Último día", s?.end ?? localDay(e.endsAt)],
+                [
+                  "start",
+                  "Inicio de la clasificatoria",
+                  s?.start ?? localDay(e.startsAt),
+                ],
+                [
+                  "end",
+                  "Fin de la clasificatoria",
+                  s?.end ?? localDay(e.endsAt),
+                ],
                 ["grace", "Margen de envío en días", s?.grace ?? 7],
                 ["groups", "Grupos", s?.groups ?? 1],
-                ["places", "Plazas por grupo", s?.places ?? 2],
+                ["places", "Plazas de playoffs por grupo", s?.places ?? 2],
                 ["minimum", "Mínimo de partidas", s?.minimum ?? 1],
                 [
                   "consolation",
@@ -230,9 +258,43 @@ export default async function League({
                 }[s.phase]
               }
             </h2>
+            <ol className="grid gap-3 md:grid-cols-3">
+              {[
+                [
+                  "Clasificatoria",
+                  displayDate(s.start) + " – " + displayDate(s.end),
+                ],
+                [
+                  "Envío de resultados",
+                  editable
+                    ? "Hasta el " + displayDate(reportLimit(s))
+                    : "Cerrado",
+                ],
+                [
+                  "Playoffs",
+                  (s.playoffStart
+                    ? "Desde el " + displayDate(s.playoffStart)
+                    : s.phase === "live"
+                      ? "Publicados"
+                      : "Al publicar el cuadro") +
+                    (s.playoffEnd
+                      ? " hasta el " + displayDate(s.playoffEnd)
+                      : ""),
+                ],
+              ].map(([label, info]) => (
+                <li
+                  key={label}
+                  className="grid gap-1 rounded-xl bg-black/20 p-3"
+                >
+                  <strong className="text-emerald-300">{label}</strong>
+                  {info}
+                </li>
+              ))}
+            </ol>
             <p>
-              {s.start} – {s.end} · {s.grace} días para reportar · {s.places}{" "}
-              plazas por grupo · Mínimo {s.minimum} partidas
+              {s.groups} {s.groups === 1 ? "grupo" : "grupos"} · {s.places}{" "}
+              plazas por grupo · Mínimo de partidas para pasar a playoffs:{" "}
+              {s.minimum}
             </p>
             <p>
               {e.format === "AOS_ANARKA_26_27"
@@ -247,6 +309,140 @@ export default async function League({
               Enviar una partida →
             </Link>
           </section>
+          <form action={manageLeague} className={box}>
+            {hidden}
+            {editable && (
+              <>
+                <h2 className="text-xl font-semibold">
+                  Fechas de la clasificatoria
+                </h2>
+                <div className="grid gap-3 md:grid-cols-3">
+                  <label className="grid gap-1">
+                    Inicio de la clasificatoria
+                    <input
+                      type="date"
+                      name="start"
+                      defaultValue={s.start}
+                      required
+                      className={input}
+                    />
+                  </label>
+                  <label className="grid gap-1">
+                    Último día de juego
+                    <input
+                      type="date"
+                      name="end"
+                      defaultValue={s.end}
+                      required
+                      className={input}
+                    />
+                  </label>
+                  <label className="grid gap-1">
+                    Días extra para enviar resultados
+                    <input
+                      type="number"
+                      min={0}
+                      max={365}
+                      name="grace"
+                      defaultValue={s.grace}
+                      required
+                      className={input}
+                    />
+                  </label>
+                </div>
+              </>
+            )}
+            <h2 className="text-xl font-semibold">Configuración de playoffs</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1">
+                Inicio de playoffs (opcional)
+                <input
+                  type="date"
+                  name="playoffStart"
+                  defaultValue={s.playoffStart}
+                  className={input}
+                />
+              </label>
+              <label className="grid gap-1">
+                Fin de playoffs (opcional)
+                <input
+                  type="date"
+                  name="playoffEnd"
+                  defaultValue={s.playoffEnd}
+                  className={input}
+                />
+              </label>
+            </div>
+            <p className="text-sm text-white/70">
+              La organización publica el cuadro manualmente. Sin fecha de inicio
+              se podrá jugar al publicarlo. Sin fecha final se aplicarán los
+              plazos de cada cruce.
+            </p>
+            {editable ? (
+              <div className="grid gap-3 md:grid-cols-3">
+                <label className="grid gap-1">
+                  Clasificados por grupo
+                  <input
+                    name="places"
+                    type="number"
+                    min={1}
+                    required
+                    defaultValue={s.places}
+                    className={input}
+                  />
+                </label>
+                <label className="grid gap-1">
+                  Mínimo de partidas
+                  <input
+                    name="minimum"
+                    type="number"
+                    min={0}
+                    required
+                    defaultValue={s.minimum}
+                    className={input}
+                  />
+                </label>
+                <label className="grid gap-1">
+                  Plazas de consolación
+                  <input
+                    name="consolation"
+                    type="number"
+                    min={-1}
+                    required
+                    defaultValue={s.consolation}
+                    className={input}
+                  />
+                  <span className="text-xs">
+                    0 desactiva la consolación. −1 incluye al resto.
+                  </span>
+                </label>
+              </div>
+            ) : (
+              <p>
+                El corte está cerrado. Puedes editar los emparejamientos abajo.
+                Cambiar las fechas conserva los cuadros.
+              </p>
+            )}
+            {reason}
+            {submit("settings", "Guardar configuración")}
+          </form>
+          {editable && (
+            <details className={box}>
+              <summary className="cursor-pointer font-semibold text-emerald-300">
+                Previsualizar playoffs · {projected[0]?.filter(Boolean).length}{" "}
+                de {s.groups * s.places} plazas
+              </summary>
+              <p>
+                Simulación con las reglas guardadas y los resultados aprobados.
+                No cierra la clasificatoria ni publica los cruces.
+              </p>
+              <Playoffs
+                season={{ ...s, draws: projected }}
+                results={{}}
+                name={name}
+              />
+            </details>
+          )}
           {tables.map((table, i) => (
             <section key={i} className={box + " overflow-x-auto"}>
               <h3 className="font-semibold">Grupo {i + 1}</h3>
@@ -273,7 +469,14 @@ export default async function League({
                 </thead>
                 <tbody>
                   {table.map((r) => (
-                    <tr key={r.playerKey} className="border-t border-white/10">
+                    <tr
+                      key={r.playerKey}
+                      className={
+                        projected[0]?.includes(r.playerKey)
+                          ? "bg-emerald-500/10 border-t border-emerald-300/20"
+                          : "border-t border-white/10"
+                      }
+                    >
                       {[
                         r.position,
                         r.displayName,
@@ -284,14 +487,7 @@ export default async function League({
                         r.lost,
                         r.scoreTotal,
                         r.paintedGames,
-                        s.excluded.includes(r.playerKey)
-                          ? "Fuera"
-                          : r.played < s.minimum
-                            ? "Sin mínimo"
-                            : s.draws[0]?.includes(r.playerKey) &&
-                                s.phase === "live"
-                              ? "Clasificado"
-                              : "—",
+                        stateOf(r.playerKey, r.played),
                       ].map((v, j) => (
                         <td key={j} className="p-2">
                           {v}
@@ -350,24 +546,14 @@ export default async function League({
                 simple("open", "Confirmar histórico y abrir clasificatoria")
               ) : (
                 <>
-                  <form action={manageLeague} className="flex flex-wrap gap-3">
-                    {hidden}
-                    <input
-                      className={input}
-                      required
-                      type="date"
-                      name="end"
-                      min={s.end}
-                      defaultValue={s.end}
-                    />
-                    {reason}
-                    {submit("extend", "Ampliar plazo")}
-                  </form>
+                  <h3 className="text-lg font-semibold">
+                    Cerrar clasificatoria
+                  </h3>
                   <p>
                     El corte cierra también el margen de envío. Revisa empates y
                     plazas vacantes en el borrador antes de publicarlo.
                   </p>
-                  {simple("cut", "Cerrar y preparar cuadros")}
+                  {simple("cut", "Cerrar clasificatoria y preparar playoffs")}
                 </>
               )}
             </section>
@@ -416,156 +602,96 @@ export default async function League({
               {simple("reopen", "Descartar cuadros y reabrir")}
             </section>
           )}
-          {(manage || s.phase === "live") &&
-            s.draws.map((draw, b) => {
-              const list = games.filter((g) => g.board === b),
-                final = list[list.length - 1];
-              return (
-                <section className={box} key={b}>
-                  <h2 className="text-xl font-semibold">
-                    {boards[b]}{" "}
-                    {final.winner && " · Ganador " + name(final.winner)}
-                  </h2>
-                  {manage &&
-                    s.phase === "live" &&
-                    Array.from(
-                      { length: Math.max(0, Math.log2(draw.length) - 2) },
-                      (_, i) => {
-                        const round = i + 2,
-                          prev = list.filter((g) => g.round === round - 1);
-                        if (
-                          prev.some((g) => !g.winner) ||
-                          list.some((g) => g.round >= round && g.winner)
-                        )
-                          return null;
-                        return (
-                          <details key={round}>
-                            <summary>
-                              Editar emparejamientos de la ronda {round}
-                            </summary>
-                            <form action={manageLeague} className="space-y-3">
-                              {hidden}
-                              <input type="hidden" name="board" value={b} />
-                              <input type="hidden" name="round" value={round} />
-                              <div className="grid grid-cols-2 gap-3">
-                                {prev.map((g, j) => (
-                                  <select
-                                    className={input}
-                                    name={"order-" + j}
-                                    key={g.id}
-                                    defaultValue={
-                                      s.pairings?.[b + "-" + round]?.[j] ?? j
-                                    }
-                                  >
-                                    {prev.map((p, k) => (
-                                      <option key={p.id} value={k}>
-                                        {name(p.winner)}
-                                      </option>
-                                    ))}
-                                  </select>
-                                ))}
-                              </div>
-                              {reason} {submit("pair", "Aplicar cruces")}
-                            </form>
-                          </details>
-                        );
-                      },
-                    )}
-                  <div className="flex gap-4 overflow-x-auto pb-2">
-                    {Array.from({ length: Math.log2(draw.length) }, (_, i) => (
-                      <div
-                        key={i}
-                        className="flex min-w-64 flex-col justify-around gap-3"
-                      >
-                        {list
-                          .filter((g) => g.round === i + 1)
-                          .map((g) => (
-                            <article
-                              key={g.id}
-                              className="space-y-2 rounded-xl border border-white/15 bg-black/30 p-4"
-                            >
-                              <p className="text-xs uppercase text-emerald-300">
-                                {g === final ? "Final" : "Ronda " + g.round} ·{" "}
-                                {s.deadlines[g.id]}
-                              </p>
-                              {[g.a, g.b].map((p, j) => (
-                                <div
-                                  key={j}
-                                  className={
-                                    p && p === g.winner
-                                      ? "font-bold text-emerald-300"
-                                      : ""
-                                  }
-                                >
-                                  {!p && g.bye ? "Pase directo" : name(p)}{" "}
-                                  {p && p === g.winner ? "✓" : ""}
-                                </div>
-                              ))}
-                              {manage &&
-                                s.phase === "live" &&
-                                g.a &&
-                                g.b &&
-                                (!g.winner || s.decisions[g.id]) && (
-                                  <details>
-                                    <summary>Gestionar cruce</summary>
-                                    <form
-                                      action={manageLeague}
-                                      className="grid gap-2"
-                                    >
-                                      {hidden}
-                                      <input
-                                        type="hidden"
-                                        name="fixture"
-                                        value={g.id}
-                                      />
-                                      {g.winner ? (
-                                        <input
-                                          type="hidden"
-                                          name="winner"
-                                          value="undo"
-                                        />
-                                      ) : (
-                                        <>
-                                          <label>
-                                            Fecha límite{" "}
-                                            <input
-                                              type="date"
-                                              className={input}
-                                              name="deadline"
-                                              defaultValue={s.deadlines[g.id]}
-                                            />
-                                          </label>
-                                          <select
-                                            className={input}
-                                            name="winner"
-                                          >
-                                            <option value="">Solo plazo</option>
-                                            {[g.a, g.b].map((p) => (
-                                              <option key={p} value={p}>
-                                                Avanza {name(p)}
-                                              </option>
-                                            ))}
-                                          </select>
-                                        </>
-                                      )}
-                                      {reason}
-                                      {submit(
-                                        "resolve",
-                                        g.winner
-                                          ? "Revocar decisión"
-                                          : "Guardar resolución",
-                                      )}
-                                    </form>
-                                  </details>
-                                )}
-                            </article>
-                          ))}
+          {s.draws.length > 0 && (
+            <Playoffs
+              season={s}
+              name={name}
+              results={resultsOf(matches)}
+              editRound={(b, round) => {
+                if (s.phase !== "live") return null;
+                const list = games.filter((g) => g.board === b);
+                const prev = list.filter((g) => g.round === round - 1);
+                if (
+                  prev.some((g) => !g.winner) ||
+                  list.some((g) => g.round >= round && g.winner)
+                )
+                  return null;
+                return (
+                  <details key={round}>
+                    <summary>
+                      Editar emparejamientos de la ronda {round}
+                    </summary>
+                    <form action={manageLeague} className="space-y-3">
+                      {hidden}
+                      <input type="hidden" name="board" value={b} />
+                      <input type="hidden" name="round" value={round} />
+                      <div className="grid grid-cols-2 gap-3">
+                        {prev.map((g, j) => (
+                          <select
+                            className={input}
+                            name={"order-" + j}
+                            key={g.id}
+                            defaultValue={
+                              s.pairings?.[b + "-" + round]?.[j] ?? j
+                            }
+                          >
+                            {prev.map((p, k) => (
+                              <option key={p.id} value={k}>
+                                {name(p.winner)}
+                              </option>
+                            ))}
+                          </select>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
+                      {reason} {submit("pair", "Aplicar cruces")}
+                    </form>
+                  </details>
+                );
+              }}
+              controls={(g) =>
+                s.phase === "live" &&
+                g.a &&
+                g.b &&
+                (!g.winner || s.decisions[g.id]) && (
+                  <details>
+                    <summary>Gestionar cruce</summary>
+                    <form action={manageLeague} className="grid gap-2">
+                      {hidden}
+                      <input type="hidden" name="fixture" value={g.id} />
+                      {g.winner ? (
+                        <input type="hidden" name="winner" value="undo" />
+                      ) : (
+                        <>
+                          <label>
+                            Fecha límite{" "}
+                            <input
+                              type="date"
+                              className={input}
+                              name="deadline"
+                              defaultValue={s.deadlines[g.id]}
+                            />
+                          </label>
+                          <select className={input} name="winner">
+                            <option value="">Solo plazo</option>
+                            {[g.a, g.b].map((p) => (
+                              <option key={p} value={p}>
+                                Avanza {name(p)}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      )}
+                      {reason}
+                      {submit(
+                        "resolve",
+                        g.winner ? "Revocar decisión" : "Guardar resolución",
+                      )}
+                    </form>
+                  </details>
+                )
+              }
+            />
+          )}
         </>
       )}
       {manage && history.length > 0 && (

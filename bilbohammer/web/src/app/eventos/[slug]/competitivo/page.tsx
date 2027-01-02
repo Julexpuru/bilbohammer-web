@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { auth } from "@/auth";
+import Playoffs from "./Playoffs";
+import {groupAt,groupTables,key,playoffTab,projectDraw,resultsOf,type Season} from "@/lib/league-season";
 import CompetitiveDataTable, {
   type CompetitiveTableColumn,
   type CompetitiveTableRow,
@@ -363,7 +365,10 @@ export default async function EventCompetitiveSheetsPage({
   }) : [];
 
   const requestedSheet = activeSheet(searchParams?.hoja);
-  const sheet = requestedSheet === "paladin" && !hasPaladin ? "liga" : requestedSheet;
+  const season = event.leagueSeason?.state as Season | undefined;
+  const published = event.type==="LEAGUE" && season?.phase==="live";
+  const tabs = published ? [{id:"playoffs",label:"Playoffs"}, ...sheetTabs] : sheetTabs;
+  const sheet = published && playoffTab(season,searchParams?.hoja) ? "playoffs" : requestedSheet === "paladin" && !hasPaladin ? "liga" : requestedSheet;
   const showPaladinCalculation = canManage && sheet === "paladin" && searchParams?.calculo === "paladin";
   const baseHref = `/eventos/${eventSlug}/competitivo`;
   const activeLeagueColumns = leagueColumns
@@ -374,9 +379,16 @@ export default async function EventCompetitiveSheetsPage({
       if (column.id === "scoreTotal") return { ...column, id: "paintedGames", label: "Todo pintado", help: "Partidas de liga con todo el ejército pintado." };
       return column;
     });
+  const visibleSeason = season && season.phase!=="draft" ? season : undefined;
+  const provisional = visibleSeason?.phase==="open";
+  const places = provisional ? projectDraw(visibleSeason,groupTables(visibleSeason,leagueRows),event.registrations.map(r=>key({...r,displayName:r.playerName}))) : published ? season.draws : [];
+  if (visibleSeason && visibleSeason.groups>1) activeLeagueColumns.push({id:"group",label:"Grupo",numeric:true});
+  if (places.length) activeLeagueColumns.push({id:"cut",label:provisional?"Corte provisional":"Fase final"});
   const leagueTableRows: CompetitiveTableRow[] = leagueRows.map((row) => ({
     id: row.playerKey,
     position: row.position,
+    group:visibleSeason ? groupAt(visibleSeason,row.playerKey)||null : null,
+    cut:places[0]?.includes(row.playerKey)?"Playoffs":places[1]?.includes(row.playerKey)?"Consolación":visibleSeason && row.played<visibleSeason.minimum?"Sin mínimo":"Fuera del corte",
     displayName: { label: row.displayName, href: playerMatchesHref(baseHref, row.displayName) },
     leaguePoints: row.leaguePoints,
     paintedGames: row.paintedGames,
@@ -440,12 +452,12 @@ export default async function EventCompetitiveSheetsPage({
             >
               Enviar resultado
             </Link>
-            <Link
+            {sheet!=="playoffs" && <Link
               href={exportHref(event.id, sheet, searchParams)}
               className="w-fit rounded-full border border-emerald-300/40 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/10"
             >
               Descargar CSV
-            </Link>
+            </Link>}
             {canManage && sheet === "paladin" && (
               <Link
                 href={paladinCalculationHref(baseHref, showPaladinCalculation)}
@@ -463,27 +475,28 @@ export default async function EventCompetitiveSheetsPage({
           </div>
         </div>
       </header>
-      {event.type==="LEAGUE" && (canManage || (event.leagueSeason && (event.leagueSeason.state as {phase:string}).phase!=="draft")) &&
+      {event.type==="LEAGUE" && canManage &&
         <Link className="block rounded-2xl border border-emerald-400/30 bg-emerald-900/20 p-5 font-semibold text-emerald-200" href={baseHref+"/liga"}>
-          {event.leagueSeason?"Grupos y playoffs":"Configurar competición"}{canManage?" · Gestión y convivencia":""} →
+          Gestionar competición · Grupos, playoffs y convivencia →
         </Link>}
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {sheet!=="playoffs" && <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Jugadores" value={uniquePlayers} />
         <StatCard label="Partidas totales" value={matches.length} />
         <StatCard label="Partidas de liga" value={matches.filter((match) => match.kind === "LEAGUE" && !match.fixtureId).length} />
         <StatCard label="Líder Liga" value={leagueLeader} />
         {hasPaladin && <StatCard label="Líder Paladín" value={paladinLeader} />}
         <StatCard label="Última actualización" value={lastUpdated} />
-      </section>
+      </section>}
 
       <nav className="flex flex-wrap gap-2">
-        {sheetTabs.filter((tab) => hasPaladin || tab.id !== "paladin").map((tab) => {
+        {tabs.filter((tab) => hasPaladin || tab.id !== "paladin").map((tab) => {
           const isActive = tab.id === sheet;
-          const href = tab.id === "liga" ? baseHref : `${baseHref}?hoja=${tab.id}`;
+          const href = !published && tab.id === "liga" ? baseHref : `${baseHref}?hoja=${tab.id}`;
           return (
             <Link
               key={tab.id}
+              aria-current={isActive?"page":undefined}
               href={href}
               scroll={false}
               prefetch={false}
@@ -499,7 +512,9 @@ export default async function EventCompetitiveSheetsPage({
         })}
       </nav>
 
-      <section className="rounded-3xl border border-white/10 bg-black/20 p-4 shadow-lg sm:p-6">
+      {sheet==="playoffs" && published && season && <Playoffs season={season} results={resultsOf(matches)}
+        name={p=>season.cut?.flat().find(r=>r.playerKey===p)?.displayName ?? leagueRows.find(r=>r.playerKey===p)?.displayName ?? "Pendiente"} />}
+      <section hidden={sheet==="playoffs"} className="rounded-3xl border border-white/10 bg-black/20 p-4 shadow-lg sm:p-6">
         {sheet === "partidas" && (
           <form action={baseHref} className="mb-6 grid gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto_auto]">
             <input type="hidden" name="hoja" value="partidas" />

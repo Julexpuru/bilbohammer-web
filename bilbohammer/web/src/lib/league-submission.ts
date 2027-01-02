@@ -6,6 +6,7 @@ import {
 } from "./competitive-matches";
 import {
   availableFixture,
+  canPlayOn,
   key,
   localDay,
   qualifyingError,
@@ -138,9 +139,7 @@ export async function choices(
       if (
         game &&
         !inReview.some((r) => r.fixtureId === game.id) &&
-        day >= s.end &&
-        day <= localDay() &&
-        (!s.deadlines[game.id] || day <= s.deadlines[game.id])
+        canPlayOn(s, game.id, day)
       ) {
         fixture = game.id;
         types.unshift("PLAYOFF");

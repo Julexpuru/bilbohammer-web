@@ -15,7 +15,7 @@ import {
   key,
   localDay,
   resultsOf,
-  seeded,
+  projectDraw,
   type Season,
 } from "@/lib/league-season";
 import { isPaladinEvent } from "@/lib/events/formats";
@@ -23,6 +23,18 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { buildEventSlug } from "@/lib/events/slug";
 
+const descriptions: Record<string, string> = {
+  setup: "Reparto inicial",
+  roster: "Cambio de grupos o bajas",
+  settings: "Configuración de fases",
+  open: "Apertura de la clasificatoria",
+  cut: "Cierre y preparación de playoffs",
+  saveDraw: "Edición de cruces",
+  publish: "Publicación de playoffs",
+  pair: "Edición de ronda",
+  resolve: "Actualización de cruce",
+  reopen: "Reapertura de la clasificatoria",
+};
 export async function manageLeague(data: FormData) {
   const field = (k: string) => String(data.get(k) ?? "").trim();
   const id = field("eventId"),
@@ -198,10 +210,58 @@ export async function manageLeague(data: FormData) {
             throw new Error(
               "El cambio separaría rivales en una partida histórica.",
             );
-        } else if (action === "extend" && s.phase === "open") {
-          const end = date("end");
-          if (end < s.end) throw new Error("Solo se puede ampliar el plazo.");
-          s.end = end;
+        } else if (action === "settings") {
+          if (s.phase === "open" || s.phase === "draft") {
+            const start = date("start"),
+              end = date("end");
+            if (
+              start > end ||
+              [...matches, ...pending].some(
+                (m) =>
+                  localDay(m.playedAt) < start || localDay(m.playedAt) > end,
+              )
+            )
+              throw new Error(
+                "Las fechas deben incluir todas las partidas de liga aprobadas y pendientes.",
+              );
+            if (start !== s.start) {
+              const first = new Set<string>();
+              for (const move of s.moves) {
+                if (first.has(move.key) && move.since < start)
+                  throw new Error("Hay un traslado anterior al nuevo inicio.");
+                if (!first.has(move.key) && move.since === s.start)
+                  move.since = start;
+                first.add(move.key);
+              }
+            }
+            s.start = start;
+            s.end = end;
+            s.grace = number("grace", 0, 365);
+            s.places = number("places", 1);
+            s.minimum = number("minimum", 0);
+            s.consolation = number("consolation", -1);
+          }
+          s.playoffStart = field("playoffStart")
+            ? date("playoffStart")
+            : undefined;
+          s.playoffEnd = field("playoffEnd") ? date("playoffEnd") : undefined;
+          const from = s.playoffStart || s.end;
+          const until = s.playoffEnd || "9999-12-31";
+          if (from < s.end || until < from)
+            throw new Error(
+              "Los playoffs deben comenzar al terminar la clasificatoria o después y acabar a partir de su inicio.",
+            );
+          if (
+            [...matches, ...pending].some(
+              (m) =>
+                m.fixtureId &&
+                (localDay(m.playedAt) < from || localDay(m.playedAt) > until),
+            ) ||
+            Object.values(s.deadlines).some((d) => d < from || d > until)
+          )
+            throw new Error(
+              "Las fechas deben incluir los cruces disputados, sus plazos y los reportes pendientes.",
+            );
         } else if (action === "open" && s.phase === "draft") {
           if (
             matches.some(
@@ -231,32 +291,9 @@ export async function manageLeague(data: FormData) {
               "Espera al cierre, asigna los inscritos y resuelve los reportes pendientes.",
             );
           s.cut = groupTables(s, rows);
-          const eligible = s.cut.map((group) =>
-            group.filter(
-              (r) =>
-                active.includes(r.playerKey) &&
-                !s!.excluded.includes(r.playerKey) &&
-                r.played >= s!.minimum,
-            ),
-          );
-          const main: string[] = [],
-            rest: string[] = [];
-          for (let i = 0; i < Math.max(...eligible.map((g) => g.length)); i++)
-            for (const group of eligible) {
-              if (group[i])
-                (i < s.places ? main : rest).push(group[i].playerKey);
-            }
-          if (main.length < 2)
+          s.draws = projectDraw(s, s.cut, active);
+          if (s.draws[0].length < 2)
             throw new Error("Se necesitan al menos dos clasificados.");
-          s.draws = [
-            seeded(
-              main,
-              eligible.every((g) => g.length >= s!.places) ? s.groups : 1,
-            ),
-          ];
-          const secondary =
-            s.consolation < 0 ? rest : rest.slice(0, s.consolation);
-          if (secondary.length > 1) s.draws.push(seeded(secondary, 1));
           s.phase = "draw";
         } else if (
           action === "reopen" &&
@@ -358,11 +395,20 @@ export async function manageLeague(data: FormData) {
                 throw new Error("Ganador no válido.");
               s.decisions[g.id] = winner;
             }
-            if (field("deadline")) s.deadlines[g.id] = date("deadline");
+            if (field("deadline")) {
+              const deadline = date("deadline");
+              if (
+                deadline < (s.playoffStart || s.end) ||
+                (s.playoffEnd && deadline > s.playoffEnd)
+              )
+                throw new Error(
+                  "El plazo debe estar dentro de las fechas de playoffs.",
+                );
+              s.deadlines[g.id] = deadline;
+            } else if (data.has("deadline")) delete s.deadlines[g.id];
           }
         } else throw new Error("Operación no disponible.");
-        if (!reason && !["setup", "open"].includes(action))
-          throw new Error("Indica el motivo o criterio aplicado.");
+
         const state = JSON.parse(JSON.stringify(s)),
           version = (record?.version ?? 0) + 1;
         if (record)
@@ -377,7 +423,7 @@ export async function manageLeague(data: FormData) {
             version,
             state,
             actorId,
-            reason: reason || "Configuración inicial",
+            reason: [descriptions[action], reason].filter(Boolean).join(" · "),
           },
         });
       },

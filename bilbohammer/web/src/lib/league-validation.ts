@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import {
   availableFixture,
+  canPlayOn,
   dependsOn,
   key,
   localDay,
@@ -75,10 +76,6 @@ export async function checkLeague(
   if (!players.some((p) => p.outcome === "WIN"))
     throw new Error("Indica quién gana el cruce tras el desempate.");
   const day = localDay(playedAt);
-  if (
-    day > localDay() ||
-    day < s.end ||
-    (s.deadlines[fixtureId] && day > s.deadlines[fixtureId])
-  )
+  if (!canPlayOn(s, fixtureId, day))
     throw new Error("Fecha fuera del plazo del cruce.");
 }

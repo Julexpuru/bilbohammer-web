@@ -7,12 +7,18 @@ import {
   groupAt,
   localDay,
   qualifyingError,
+  canPlayOn,
+  playoffTab,
+  projectDraw,
+  groupTables,
+  roundLabel,
   type Season,
 } from "@/lib/league-season";
 import { prisma } from "@/lib/prisma";
 import { submitDestinations, choices } from "@/lib/league-submission";
 import {
   approveCompetitiveMatchReport,
+  includeRegisteredPlayersInLeagueStandings,
   listLeagueStandings,
   voidApprovedCompetitiveMatch,
 } from "@/lib/competitive-matches";
@@ -53,6 +59,47 @@ function season(): Season {
   };
 }
 describe("Cuadros y grupos", () => {
+  it("no muestra borradores ni sustituye una pestaña explícita", () => {
+    const s = season();
+    for (const phase of ["open", "draft", "draw"] as const) {
+      s.phase = phase;
+      expect(playoffTab(s, "playoffs")).toBe(false);
+    }
+    s.phase = "live";
+    expect(playoffTab(s)).toBe(true);
+    expect(playoffTab(s, "liga")).toBe(false);
+    expect(playoffTab(s, "partidas")).toBe(false);
+    s.playoffStart = "2099-12-01";
+    expect(playoffTab(s)).toBe(false);
+    expect(playoffTab(s, "playoffs")).toBe(true);
+    expect(canPlayOn(s, "0-1-0", localDay())).toBe(false);
+    s.playoffStart = "2021-01-01";
+    s.playoffEnd = "2021-01-31";
+    expect(canPlayOn(s, "0-1-0", "2021-01-31")).toBe(true);
+    expect(canPlayOn(s, "0-1-0", "2021-02-01")).toBe(false);
+    expect(roundLabel(2)).toBe("Cuartos de final");
+  });
+  it("simula el corte sin crear un cuadro ni modificar grupos", () => {
+    const s = season();
+    s.minimum = 0;
+    s.consolation = -1;
+    s.groups = 1;
+    const rows = includeRegisteredPlayersInLeagueStandings(
+      [],
+      ["A", "B", "C", "D", "E"].map((playerName) => ({
+        playerName,
+        userId: null,
+      })),
+    );
+    const ids = rows.map((r) => r.playerKey);
+    s.moves = ids.map((key) => ({ key, group: 1, since: s.start }));
+    s.excluded = [ids[1]];
+    expect(projectDraw(s, groupTables(s, rows), ids)).toEqual([
+      [ids[0], ids[2]],
+      [ids[3], ids[4]],
+    ]);
+    expect(s.draws).toEqual([]);
+  });
   it("mantiene los grupos históricos", () => {
     const s = season();
     expect(groupAt(s, "a")).toBe(2);
@@ -142,7 +189,7 @@ describe.skipIf(
         action,
         eventId: a.id,
         version: String(record?.version ?? 0),
-        reason: "Prueba",
+        reason: "",
         ...params,
       }))
         form.set(k, v);
@@ -185,6 +232,24 @@ describe.skipIf(
     await command("open");
     await command("cut");
     await command("publish");
+    const state = async () =>
+      (
+        await prisma.leagueSeason.findUniqueOrThrow({
+          where: { eventId: a.id },
+        })
+      ).state as unknown as Season;
+    const before = await state();
+    await command("settings", {
+      playoffStart: localDay(),
+      playoffEnd: "2099-01-01",
+    });
+    expect((await state()).draws).toEqual(before.draws);
+    await expect(
+      command("settings", {
+        playoffStart: "2099-01-02",
+        playoffEnd: "2099-01-01",
+      }),
+    ).rejects.toThrow("playoffs");
     const options = await choices(
       prisma,
       a.id,
