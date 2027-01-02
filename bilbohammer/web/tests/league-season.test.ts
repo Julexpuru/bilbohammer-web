@@ -180,14 +180,15 @@ describe.skipIf(
     const command = async (
       action: string,
       params: Record<string, string> = {},
+      eventId = a.id,
     ) => {
       const form = new FormData();
       const record = await prisma.leagueSeason.findUnique({
-        where: { eventId: a.id },
+        where: { eventId },
       });
       for (const [k, v] of Object.entries({
         action,
-        eventId: a.id,
+        eventId,
         version: String(record?.version ?? 0),
         reason: "",
         ...params,
@@ -195,6 +196,45 @@ describe.skipIf(
         form.set(k, v);
       await manageLeague(form);
     };
+    const config = {
+      start: "2020-01-01",
+      end: localDay(),
+      minimum: "3",
+      places: "1",
+      consolation: "-1",
+      grace: "7",
+      groups: "2",
+    };
+    const draft = async () =>
+      (
+        await prisma.leagueSeason.findUniqueOrThrow({
+          where: { eventId: b.id },
+        })
+      ).state as unknown as Season;
+    await command("setup", config, b.id);
+    const original = await draft();
+    await command(
+      "settings",
+      { ...config, grace: "10", playoffEnd: "2099-01-01" },
+      b.id,
+    );
+    const saved = await draft();
+    expect(saved.moves).toEqual(original.moves);
+    await expect(command("setup", config, b.id)).rejects.toThrow();
+    await expect(
+      command("redistribute", { groups: "1" }, b.id),
+    ).rejects.toThrow();
+    await command(
+      "redistribute",
+      { groups: "1", confirmRedistribute: "on" },
+      b.id,
+    );
+    expect(await draft()).toEqual({
+      ...saved,
+      groups: 1,
+      moves: expect.any(Array),
+    });
+    expect((await draft()).moves.every((m) => m.group === 1)).toBe(true);
     await command("link", { other: b.id });
     const input = {
       eventId: a.id,

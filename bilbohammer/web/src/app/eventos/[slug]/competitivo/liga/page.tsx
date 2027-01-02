@@ -192,37 +192,24 @@ export default async function League({
           })}
         </details>
       )}
-      {manage && !isPaladinEvent(e) && (!s || s.phase === "draft") && (
+      {manage && !isPaladinEvent(e) && !s && (
         <form action={manageLeague} className={box}>
           {hidden}
           <h2 className="text-xl font-semibold">Clasificatoria con playoffs</h2>
           <p>
             El reparto crea un borrador y conserva los resultados anteriores.
-            Usa un solo grupo si hay histórico. Volver a repartir sustituye el
-            borrador.
+            Usa un solo grupo si hay histórico.
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             {(
               [
-                [
-                  "start",
-                  "Inicio de la clasificatoria",
-                  s?.start ?? localDay(e.startsAt),
-                ],
-                [
-                  "end",
-                  "Fin de la clasificatoria",
-                  s?.end ?? localDay(e.endsAt),
-                ],
-                ["grace", "Margen de envío en días", s?.grace ?? 7],
-                ["groups", "Grupos", s?.groups ?? 1],
-                ["places", "Plazas de playoffs por grupo", s?.places ?? 2],
-                ["minimum", "Mínimo de partidas", s?.minimum ?? 1],
-                [
-                  "consolation",
-                  "Consolación (−1 todos, 0 ninguna)",
-                  s?.consolation ?? 0,
-                ],
+                ["start", "Inicio de la clasificatoria", localDay(e.startsAt)],
+                ["end", "Fin de la clasificatoria", localDay(e.endsAt)],
+                ["grace", "Margen de envío en días", 7],
+                ["groups", "Grupos", 1],
+                ["places", "Plazas de playoffs por grupo", 2],
+                ["minimum", "Mínimo de partidas", 1],
+                ["consolation", "Consolación (−1 todos, 0 ninguna)", 0],
               ] as const
             ).map(([k, label, value]) => (
               <label className="grid gap-1" key={k}>
@@ -293,8 +280,8 @@ export default async function League({
             </ol>
             <p>
               {s.groups} {s.groups === 1 ? "grupo" : "grupos"} · {s.places}{" "}
-              plazas por grupo · Mínimo de partidas para pasar a playoffs:{" "}
-              {s.minimum}
+              {s.places === 1 ? "plaza" : "plazas"} por grupo · Mínimo de
+              partidas para pasar a playoffs: {s.minimum}
             </p>
             <p>
               {e.format === "AOS_ANARKA_26_27"
@@ -309,123 +296,168 @@ export default async function League({
               Enviar una partida →
             </Link>
           </section>
-          <form action={manageLeague} className={box}>
-            {hidden}
-            {editable && (
-              <>
-                <h2 className="text-xl font-semibold">
-                  Fechas de la clasificatoria
-                </h2>
-                <div className="grid gap-3 md:grid-cols-3">
-                  <label className="grid gap-1">
-                    Inicio de la clasificatoria
-                    <input
-                      type="date"
-                      name="start"
-                      defaultValue={s.start}
-                      required
-                      className={input}
-                    />
-                  </label>
-                  <label className="grid gap-1">
-                    Último día de juego
-                    <input
-                      type="date"
-                      name="end"
-                      defaultValue={s.end}
-                      required
-                      className={input}
-                    />
-                  </label>
-                  <label className="grid gap-1">
-                    Días extra para enviar resultados
-                    <input
-                      type="number"
-                      min={0}
-                      max={365}
-                      name="grace"
-                      defaultValue={s.grace}
-                      required
-                      className={input}
-                    />
-                  </label>
-                </div>
-              </>
-            )}
-            <h2 className="text-xl font-semibold">Configuración de playoffs</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1">
-                Inicio de playoffs (opcional)
-                <input
-                  type="date"
-                  name="playoffStart"
-                  defaultValue={s.playoffStart}
-                  className={input}
-                />
-              </label>
-              <label className="grid gap-1">
-                Fin de playoffs (opcional)
-                <input
-                  type="date"
-                  name="playoffEnd"
-                  defaultValue={s.playoffEnd}
-                  className={input}
-                />
-              </label>
-            </div>
-            <p className="text-sm text-white/70">
-              La organización publica el cuadro manualmente. Sin fecha de inicio
-              se podrá jugar al publicarlo. Sin fecha final se aplicarán los
-              plazos de cada cruce.
-            </p>
-            {editable ? (
-              <div className="grid gap-3 md:grid-cols-3">
+          <details className={box}>
+            <summary className="cursor-pointer font-semibold text-emerald-300">
+              {editable
+                ? "Editar clasificatoria y playoffs"
+                : "Editar calendario de playoffs"}
+            </summary>
+            <form
+              action={manageLeague}
+              className="space-y-4"
+              key={e.leagueSeason?.version}
+            >
+              {hidden}
+              {editable && (
+                <>
+                  <h2 className="text-xl font-semibold">
+                    Fechas de la clasificatoria
+                  </h2>
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <label className="grid gap-1">
+                      Inicio de la clasificatoria
+                      <input
+                        type="date"
+                        name="start"
+                        defaultValue={s.start}
+                        required
+                        className={input}
+                      />
+                    </label>
+                    <label className="grid gap-1">
+                      Último día de juego
+                      <input
+                        type="date"
+                        name="end"
+                        defaultValue={s.end}
+                        required
+                        className={input}
+                      />
+                    </label>
+                    <label className="grid gap-1">
+                      Días extra para enviar resultados
+                      <input
+                        type="number"
+                        min={0}
+                        max={365}
+                        name="grace"
+                        defaultValue={s.grace}
+                        required
+                        className={input}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+              <h2 className="text-xl font-semibold">
+                Configuración de playoffs
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <label className="grid gap-1">
-                  Clasificados por grupo
+                  Inicio de playoffs (opcional)
                   <input
-                    name="places"
-                    type="number"
-                    min={1}
-                    required
-                    defaultValue={s.places}
+                    type="date"
+                    name="playoffStart"
+                    defaultValue={s.playoffStart}
                     className={input}
                   />
                 </label>
                 <label className="grid gap-1">
-                  Mínimo de partidas
+                  Fin de playoffs (opcional)
                   <input
-                    name="minimum"
-                    type="number"
-                    min={0}
-                    required
-                    defaultValue={s.minimum}
+                    type="date"
+                    name="playoffEnd"
+                    defaultValue={s.playoffEnd}
                     className={input}
                   />
-                </label>
-                <label className="grid gap-1">
-                  Plazas de consolación
-                  <input
-                    name="consolation"
-                    type="number"
-                    min={-1}
-                    required
-                    defaultValue={s.consolation}
-                    className={input}
-                  />
-                  <span className="text-xs">
-                    0 desactiva la consolación. −1 incluye al resto.
-                  </span>
                 </label>
               </div>
-            ) : (
-              <p>
-                El corte está cerrado. Puedes editar los emparejamientos abajo.
-                Cambiar las fechas conserva los cuadros.
+              <p className="text-sm text-white/70">
+                La organización publica el cuadro manualmente. Sin fecha de
+                inicio se podrá jugar al publicarlo. Sin fecha final se
+                aplicarán los plazos de cada cruce.
               </p>
-            )}
-            {reason}
-            {submit("settings", "Guardar configuración")}
-          </form>
+              {editable ? (
+                <div className="grid gap-3 md:grid-cols-3">
+                  <label className="grid gap-1">
+                    Clasificados por grupo
+                    <input
+                      name="places"
+                      type="number"
+                      min={1}
+                      required
+                      defaultValue={s.places}
+                      className={input}
+                    />
+                  </label>
+                  <label className="grid gap-1">
+                    Mínimo de partidas
+                    <input
+                      name="minimum"
+                      type="number"
+                      min={0}
+                      required
+                      defaultValue={s.minimum}
+                      className={input}
+                    />
+                  </label>
+                  <label className="grid gap-1">
+                    Plazas de consolación
+                    <input
+                      name="consolation"
+                      type="number"
+                      min={-1}
+                      required
+                      defaultValue={s.consolation}
+                      className={input}
+                    />
+                    <span className="text-xs">
+                      0 desactiva la consolación. −1 incluye al resto.
+                    </span>
+                  </label>
+                </div>
+              ) : (
+                <p>
+                  El corte está cerrado. Puedes editar los emparejamientos
+                  abajo. Cambiar las fechas conserva los cuadros.
+                </p>
+              )}
+              {reason}
+              {submit("settings", "Guardar configuración")}
+            </form>
+          </details>
+          {s.phase === "draft" && !matches.length && (
+            <details className={box}>
+              <summary className="cursor-pointer font-semibold">
+                Cambiar el número de grupos o volver a repartir
+              </summary>
+              <form action={manageLeague} className="space-y-3">
+                {hidden}
+                <p>
+                  Se sustituirán las asignaciones manuales del borrador. Se
+                  conservarán las fechas, las bajas y las reglas de
+                  clasificación.
+                </p>
+                <label className="grid gap-1">
+                  Número de grupos
+                  <input
+                    type="number"
+                    name="groups"
+                    min={1}
+                    max={128}
+                    required
+                    defaultValue={s.groups}
+                    className={input}
+                  />
+                </label>
+                <label className="block">
+                  <input type="checkbox" name="confirmRedistribute" required />{" "}
+                  Confirmo que quiero reemplazar el reparto actual
+                </label>
+                {submit("redistribute", "Volver a repartir")}
+              </form>
+            </details>
+          )}
           {editable && (
             <details className={box}>
               <summary className="cursor-pointer font-semibold text-emerald-300">

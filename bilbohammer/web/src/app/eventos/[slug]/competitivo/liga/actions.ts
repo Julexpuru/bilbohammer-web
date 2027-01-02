@@ -25,6 +25,7 @@ import { buildEventSlug } from "@/lib/events/slug";
 
 const descriptions: Record<string, string> = {
   setup: "Reparto inicial",
+  redistribute: "Nuevo reparto del borrador",
   roster: "Cambio de grupos o bajas",
   settings: "Configuración de fases",
   open: "Apertura de la clasificatoria",
@@ -137,10 +138,22 @@ export async function manageLeague(data: FormData) {
           ),
           registrations,
         );
-        if (action === "setup" && (!s || s.phase === "draft")) {
+        if (
+          (action === "setup" && !s) ||
+          (action === "redistribute" && s?.phase === "draft")
+        ) {
+          if (
+            s &&
+            (!data.has("confirmRedistribute") ||
+              matches.length ||
+              pending.length)
+          )
+            throw new Error(
+              "Confirma el nuevo reparto y comprueba que no haya partidas ni reportes pendientes.",
+            );
           const groups = number("groups", 1, 128),
-            start = date("start"),
-            end = date("end");
+            start = s?.start ?? date("start"),
+            end = s?.end ?? date("end");
           if (
             start > end ||
             matches.some(
@@ -159,25 +172,28 @@ export async function manageLeague(data: FormData) {
             const j = Math.floor(Math.random() * (i + 1));
             [keys[i], keys[j]] = [keys[j], keys[i]];
           }
-          s = {
-            phase: "draft",
-            groups,
-            start,
-            end,
-            grace: number("grace", 0, 365),
-            places: number("places", 1),
-            minimum: number("minimum", 0),
-            consolation: number("consolation", -1),
-            moves: keys.map((key, i) => ({
-              key,
-              group: (i % groups) + 1,
-              since: start,
-            })),
-            excluded: [],
-            draws: [],
-            decisions: {},
-            deadlines: {},
-          };
+          const moves = keys.map((key, i) => ({
+            key,
+            group: (i % groups) + 1,
+            since: start,
+          }));
+          s = s
+            ? { ...s, groups, moves }
+            : {
+                phase: "draft",
+                groups,
+                start,
+                end,
+                moves,
+                grace: number("grace", 0, 365),
+                places: number("places", 1),
+                minimum: number("minimum", 0),
+                consolation: number("consolation", -1),
+                excluded: [],
+                draws: [],
+                decisions: {},
+                deadlines: {},
+              };
         } else if (!s) throw new Error("Configura la liga primero.");
         else if (action === "roster" && ["draft", "open"].includes(s.phase)) {
           const since = s.phase === "draft" ? s.start : date("since");
