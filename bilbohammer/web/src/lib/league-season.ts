@@ -70,6 +70,24 @@ export function playoffTab(s: Season | undefined, requested?: string) {
   );
 }
 
+export function playoffSelection(
+  s: Season | undefined,
+  registeredId: number | null,
+  requested?: string,
+) {
+  if (s?.phase !== "live") return undefined;
+  const secondary = s.draws[1];
+  if (requested === "consolacion" && secondary) return 1;
+  if (!playoffTab(s, requested)) return undefined;
+  if (
+    !requested &&
+    registeredId != null &&
+    secondary?.includes(key({ userId: registeredId }))
+  )
+    return 1;
+  return 0;
+}
+
 export function qualifyingError(
   s: Season,
   players: string[],
@@ -90,10 +108,52 @@ export function qualifyingError(
 }
 
 export function groupTables(s: Season, rows: LeagueStandingRow[]) {
-  return Array.from({ length: s.groups }, (_, i) =>
-    rows
-      .filter((r) => groupAt(s, r.playerKey) === i + 1)
-      .map((r, j) => ({ ...r, position: j + 1 })),
+  const groups = Array.from(
+    { length: s.groups },
+    (): LeagueStandingRow[] => [],
+  );
+  const assignments = new Map(s.moves.map((move) => [move.key, move.group]));
+  for (const row of rows) {
+    const group = groups[(assignments.get(row.playerKey) ?? 0) - 1];
+    if (group) group.push({ ...row, position: group.length + 1 });
+  }
+  return groups;
+}
+
+export function groupSheets(s: Season | undefined, canManage: boolean) {
+  if (!s || s.groups < 2 || (s.phase === "draft" && !canManage)) return [];
+  return Array.from({ length: s.groups }, (_, index) => ({
+    id: "grupo-" + (index + 1),
+    label: "Grupo " + (index + 1),
+    number: index + 1,
+  }));
+}
+
+export function groupSelection(
+  s: Season | undefined,
+  canManage: boolean,
+  registeredId: number | null,
+  requested?: string,
+) {
+  const groups = groupSheets(s, canManage);
+  const own =
+    s && registeredId != null ? groupAt(s, key({ userId: registeredId })) : 0;
+  const active = requested
+    ? groups.find((group) => group.id === requested)
+    : playoffTab(s)
+      ? undefined
+      : (groups.find((group) => group.number === own) ?? groups[0]);
+  return { groups, own, active };
+}
+
+export function standingGroups(
+  s: Season,
+  rows: LeagueStandingRow[],
+  minimum: number,
+) {
+  if (!s.cut) return groupTables(s, rows);
+  return s.cut.map((group) =>
+    group.map((row) => ({ ...row, minimumGames: row.played >= minimum })),
   );
 }
 

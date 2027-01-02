@@ -5,10 +5,13 @@ import {
   seeded,
   dependsOn,
   groupAt,
+  groupSelection,
+  standingGroups,
   localDay,
   qualifyingError,
   canPlayOn,
   playoffTab,
+  playoffSelection,
   projectDraw,
   groupTables,
   roundLabel,
@@ -79,6 +82,24 @@ describe("Cuadros y grupos", () => {
     expect(canPlayOn(s, "0-1-0", "2021-02-01")).toBe(false);
     expect(roundLabel(2)).toBe("Cuartos de final");
   });
+  it("abre el cuadro del jugador y mantiene los enlaces de ambos cuadros", () => {
+    const s = season();
+    s.draws = [
+      ["user:1", "user:2"],
+      ["user:3", "user:4"],
+    ];
+    s.phase = "draw";
+    expect(playoffSelection(s, 3, "consolacion")).toBeUndefined();
+    s.phase = "live";
+    expect(playoffSelection(s, 3)).toBe(1);
+    expect(playoffSelection(s, 1)).toBe(0);
+    expect(playoffSelection(s, null)).toBe(0);
+    expect(playoffSelection(s, 3, "playoffs")).toBe(0);
+    expect(playoffSelection(s, 1, "consolacion")).toBe(1);
+    expect(playoffSelection(s, 3, "grupo-1")).toBeUndefined();
+    s.draws.pop();
+    expect(playoffSelection(s, 3, "consolacion")).toBeUndefined();
+  });
   it("simula el corte sin crear un cuadro ni modificar grupos", () => {
     const s = season();
     s.minimum = 0;
@@ -99,6 +120,43 @@ describe("Cuadros y grupos", () => {
       [ids[3], ids[4]],
     ]);
     expect(s.draws).toEqual([]);
+  });
+  it("abre el grupo del inscrito y respeta pestañas explícitas y playoffs", () => {
+    const s = season();
+    s.groups = 4;
+    s.moves = [{ key: "user:42", group: 3, since: s.start }];
+    expect(groupSelection(s, false, 42).active?.id).toBe("grupo-3");
+    expect(groupSelection(s, false, null).active?.id).toBe("grupo-1");
+    expect(groupSelection(s, false, 42, "grupo-4").active?.number).toBe(4);
+    for (const tab of ["liga", "partidas", "grupo-5"])
+      expect(groupSelection(s, false, 42, tab).active).toBeUndefined();
+    s.phase = "draft";
+    expect(groupSelection(s, false, 42, "grupo-3").groups).toHaveLength(0);
+    expect(groupSelection(s, true, 42).groups).toHaveLength(4);
+    s.phase = "live";
+    expect(groupSelection(s, false, 42).active).toBeUndefined();
+    expect(groupSelection(s, false, 42, "grupo-2").active?.number).toBe(2);
+    s.groups = 1;
+    expect(groupSelection(s, true, 42).groups).toHaveLength(0);
+  });
+  it("numera dentro del grupo, incluye jugadores sin partidas y conserva el corte", () => {
+    const s = season();
+    const rows = includeRegisteredPlayersInLeagueStandings(
+      [],
+      ["A", "B", "C"].map((playerName) => ({ playerName, userId: null })),
+    );
+    s.moves = rows.map((r, i) => ({
+      key: r.playerKey,
+      group: (i % 2) + 1,
+      since: s.start,
+    }));
+    const tables = standingGroups(s, rows, 0);
+    expect(tables.map((t) => t.map((r) => r.position))).toEqual([[1, 2], [1]]);
+    s.cut = tables;
+    expect(standingGroups(s, [], 1)[1][0]).toMatchObject({
+      displayName: "B",
+      minimumGames: false,
+    });
   });
   it("mantiene los grupos históricos", () => {
     const s = season();

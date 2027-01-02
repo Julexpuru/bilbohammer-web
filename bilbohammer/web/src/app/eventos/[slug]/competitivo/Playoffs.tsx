@@ -8,12 +8,14 @@ export default function Playoffs({
   season,
   results,
   name,
+  board,
   controls,
   editRound,
 }: {
   season: Season;
   results: Record<string, string>;
   name: (p: string) => string;
+  board?: 0 | 1;
   controls?: (g: ReturnType<typeof fixtures>[number]) => ReactNode;
   editRound?: (board: number, round: number) => ReactNode;
 }) {
@@ -21,6 +23,7 @@ export default function Playoffs({
   return (
     <div className="space-y-6">
       {season.draws.map((draw, b) => {
+        if (board !== undefined && board !== b) return null;
         const list = games.filter((g) => g.board === b);
         const final = list[list.length - 1];
         if (!final)

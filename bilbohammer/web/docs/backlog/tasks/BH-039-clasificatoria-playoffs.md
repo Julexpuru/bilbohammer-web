@@ -22,6 +22,9 @@ Se pide una clasificatoria por tiempo y grupos, N plazas por grupo, cruces edita
 
 ## Gestión y consulta de playoffs
 
+- Si hay más de un grupo, cada grupo tiene pestaña, posiciones y CSV propios. Se mantiene la tabla global antes de Partidas. Al entrar sin pestaña explícita se muestra el grupo del inscrito activo o el primero si no hay asignación. En borrador solo los gestores acceden a las hojas por grupo.
+- Una vez iniciados los playoffs publicados se abre el cuadro del jugador. Playoffs y Consolación tienen pestañas independientes cuando existen los dos. Por defecto se muestra el principal para visitantes y participantes sin cuadro. Un enlace explícito a una pestaña conserva prioridad.
+
 - Solo quienes pueden gestionar el evento acceden a la página de organización. El motivo es opcional. Se registra siempre la acción, el usuario y el momento.
 - Desde el borrador se pueden simular los cruces sin cerrar la fase. Durante la clasificatoria se pueden editar las fechas, el margen de envío, los mínimos y las plazas. El cierre fija los clasificados.
 - La publicación habilita la pestaña Playoffs en Datos competitivos. Es la pestaña inicial al comenzar la fase, salvo selección explícita de otra hoja. Sin fecha propia de inicio, se abre por defecto al publicar. Los cuadros ya publicados conservan sus datos.

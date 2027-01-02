@@ -11,6 +11,9 @@ import {
   type ApprovedCompetitiveMatchRow,
 } from "@/lib/competitive-matches";
 import { prisma } from "@/lib/prisma";
+import { auth } from "@/auth";
+import { userCanEditEvent } from "@/lib/roles";
+import { groupSheets, standingGroups, type Season } from "@/lib/league-season";
 import { isPaladinEvent } from "@/lib/events/formats";
 
 type RouteParams = {
@@ -82,6 +85,7 @@ export async function GET(request: Request, { params }: RouteParams) {
       title: true,
       type: true,
       format: true,
+      leagueSeason: { select: { state: true } },
       game: { select: { slug: true, legacyEnumKey: true } },
       registrations: {
         where: { status: { not: EventRegistrationStatus.CANCELLED } },
@@ -100,15 +104,21 @@ export async function GET(request: Request, { params }: RouteParams) {
   if (safeSheet === "paladin" && !isPaladinEvent(event)) {
     return NextResponse.json({ error: "La tabla Paladín no está disponible para este evento." }, { status: 404 });
   }
+  const season = event.type === "LEAGUE" ? event.leagueSeason?.state as Season | undefined : undefined;
+  const groupRequested = sheet.startsWith("grupo-");
+  const manager = groupRequested && season?.phase === "draft" && await userCanEditEvent(await auth(), event.id);
+  const group = groupSheets(season, !!manager).find(g=>g.id===String(sheet));
+  if (groupRequested && !group) return NextResponse.json({error:"Grupo no disponible."},{status:404});
   let csv = "";
 
   if (safeSheet === "liga") {
     const settings = await getCompetitiveEventSettings(event.id);
-    const rows = includeRegisteredPlayersInLeagueStandings(
+    const standings = includeRegisteredPlayersInLeagueStandings(
       await listLeagueStandings(event.id, { minimumGames: settings.minimumPrizeGames, anarka: settings.anarka }),
       event.registrations,
       settings.minimumPrizeGames,
     );
+    const rows = group && season ? standingGroups(season,standings,settings.minimumPrizeGames)[group.number-1] : standings;
     const includeMinimum = settings.minimumPrizeGames > 0;
     csv = toCsv(
       ["Posición", "Jugador", settings.anarka ? "Pts WTC" : "Pts liga", "PJ", "G", "E", "P",
@@ -177,10 +187,11 @@ export async function GET(request: Request, { params }: RouteParams) {
     );
   }
 
-  const filename = `${event.title}-${safeSheet}.csv`.replace(/[^\p{L}\p{N}._-]+/gu, "-").toLowerCase();
+  const filename = `${event.title}-${group?.id ?? safeSheet}.csv`.replace(/[^\p{L}\p{N}._-]+/gu, "-").toLowerCase();
 
   return new Response(`\uFEFF${csv}`, {
     headers: {
+      "Cache-Control": "private, no-store",
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${filename}"`,
     },

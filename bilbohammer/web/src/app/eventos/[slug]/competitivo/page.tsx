@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 
 import { auth } from "@/auth";
 import Playoffs from "./Playoffs";
-import {groupAt,groupTables,key,playoffTab,projectDraw,resultsOf,type Season} from "@/lib/league-season";
+import {groupAt,groupSelection,standingGroups,key,playoffSelection,projectDraw,resultsOf,type Season} from "@/lib/league-season";
+import { resolveSessionUserId } from "@/lib/event-registrations";
 import CompetitiveDataTable, {
   type CompetitiveTableColumn,
   type CompetitiveTableRow,
@@ -174,7 +175,7 @@ function filterMatches(matches: ApprovedCompetitiveMatchRow[], searchParams?: Se
   });
 }
 
-function exportHref(eventId: string, sheet: SheetId, searchParams?: SearchParams) {
+function exportHref(eventId: string, sheet: string, searchParams?: SearchParams) {
   const params = new URLSearchParams({ hoja: sheet });
   if (sheet === "partidas") {
     for (const key of ["jugador", "faccion", "tipo", "ronda", "fecha"] as const) {
@@ -365,10 +366,19 @@ export default async function EventCompetitiveSheetsPage({
   }) : [];
 
   const requestedSheet = activeSheet(searchParams?.hoja);
-  const season = event.leagueSeason?.state as Season | undefined;
+  const season = event.type === "LEAGUE" ? event.leagueSeason?.state as Season | undefined : undefined;
   const published = event.type==="LEAGUE" && season?.phase==="live";
-  const tabs = published ? [{id:"playoffs",label:"Playoffs"}, ...sheetTabs] : sheetTabs;
-  const sheet = published && playoffTab(season,searchParams?.hoja) ? "playoffs" : requestedSheet === "paladin" && !hasPaladin ? "liga" : requestedSheet;
+  const userId = resolveSessionUserId(session);
+  const registeredId = event.registrations.some(r=>r.userId===userId) ? userId : null;
+  const { groups, own, active } = groupSelection(season,canManage,registeredId,searchParams?.hoja);
+  const board = playoffSelection(season, registeredId, searchParams?.hoja);
+  const tabs = [
+    ...(published ? [{id:"playoffs",label:"Playoffs"}] : []),
+    ...(published && season.draws[1] ? [{id:"consolacion",label:"Consolación"}] : []),
+    ...groups.map(g=>({id:g.id,label:g.label+(g.number===own?" · Tu grupo":"")})),
+    ...sheetTabs,
+  ];
+  const sheet = board !== undefined ? "playoffs" : requestedSheet === "paladin" && !hasPaladin ? "liga" : requestedSheet;
   const showPaladinCalculation = canManage && sheet === "paladin" && searchParams?.calculo === "paladin";
   const baseHref = `/eventos/${eventSlug}/competitivo`;
   const activeLeagueColumns = leagueColumns
@@ -379,12 +389,14 @@ export default async function EventCompetitiveSheetsPage({
       if (column.id === "scoreTotal") return { ...column, id: "paintedGames", label: "Todo pintado", help: "Partidas de liga con todo el ejército pintado." };
       return column;
     });
-  const visibleSeason = season && season.phase!=="draft" ? season : undefined;
-  const provisional = visibleSeason?.phase==="open";
-  const places = provisional ? projectDraw(visibleSeason,groupTables(visibleSeason,leagueRows),event.registrations.map(r=>key({...r,displayName:r.playerName}))) : published ? season.draws : [];
-  if (visibleSeason && visibleSeason.groups>1) activeLeagueColumns.push({id:"group",label:"Grupo",numeric:true});
+  const visibleSeason = season && (season.phase!=="draft" || canManage) ? season : undefined;
+  const provisional = visibleSeason?.phase==="open" || visibleSeason?.phase==="draft";
+  const tables = visibleSeason ? standingGroups(visibleSeason,leagueRows,competitiveSettings.minimumPrizeGames) : [];
+  const selectedRows = active ? tables[active.number-1] : leagueRows;
+  const places = provisional ? projectDraw(visibleSeason,tables,event.registrations.map(r=>key({...r,displayName:r.playerName}))) : published ? season.draws : [];
+  if (!active && groups.length) activeLeagueColumns.push({id:"group",label:"Grupo",numeric:true});
   if (places.length) activeLeagueColumns.push({id:"cut",label:provisional?"Corte provisional":"Fase final"});
-  const leagueTableRows: CompetitiveTableRow[] = leagueRows.map((row) => ({
+  const leagueTableRows: CompetitiveTableRow[] = selectedRows.map((row) => ({
     id: row.playerKey,
     position: row.position,
     group:visibleSeason ? groupAt(visibleSeason,row.playerKey)||null : null,
@@ -453,7 +465,7 @@ export default async function EventCompetitiveSheetsPage({
               Enviar resultado
             </Link>
             {sheet!=="playoffs" && <Link
-              href={exportHref(event.id, sheet, searchParams)}
+              href={exportHref(event.id, active?.id ?? sheet, searchParams)}
               className="w-fit rounded-full border border-emerald-300/40 px-4 py-2 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/10"
             >
               Descargar CSV
@@ -491,8 +503,8 @@ export default async function EventCompetitiveSheetsPage({
 
       <nav className="flex flex-wrap gap-2">
         {tabs.filter((tab) => hasPaladin || tab.id !== "paladin").map((tab) => {
-          const isActive = tab.id === sheet;
-          const href = !published && tab.id === "liga" ? baseHref : `${baseHref}?hoja=${tab.id}`;
+          const isActive = tab.id === (board === 1 ? "consolacion" : active?.id ?? sheet);
+          const href = !published && !groups.length && tab.id === "liga" ? baseHref : `${baseHref}?hoja=${tab.id}`;
           return (
             <Link
               key={tab.id}
@@ -512,7 +524,7 @@ export default async function EventCompetitiveSheetsPage({
         })}
       </nav>
 
-      {sheet==="playoffs" && published && season && <Playoffs season={season} results={resultsOf(matches)}
+      {sheet==="playoffs" && published && season && <Playoffs board={board} season={season} results={resultsOf(matches)}
         name={p=>season.cut?.flat().find(r=>r.playerKey===p)?.displayName ?? leagueRows.find(r=>r.playerKey===p)?.displayName ?? "Pendiente"} />}
       <section hidden={sheet==="playoffs"} className="rounded-3xl border border-white/10 bg-black/20 p-4 shadow-lg sm:p-6">
         {sheet === "partidas" && (
@@ -567,6 +579,11 @@ export default async function EventCompetitiveSheetsPage({
             </Link>
           </form>
         )}
+        {active && <div className="mb-4 flex flex-wrap items-center gap-3">
+          <h2 className="text-xl font-semibold">{active.label}</h2>
+          <span className="text-sm text-[var(--muted)]">{selectedRows.length} {selectedRows.length===1?"jugador":"jugadores"} · {season?.places} {season?.places===1?"plaza":"plazas"} de playoffs</span>
+          {season?.phase==="draft" && <span className="text-sm text-amber-200">Borrador · Solo organización</span>}
+        </div>}
         {sheet === "liga" && competitiveSettings.anarka && (
           <p className="mb-4 text-sm text-sky-100">
             AoS Anarka 26/27 · La clasificación suma puntos WTC por diferencial. Hasta 5 VP de diferencia se reparte
@@ -576,9 +593,10 @@ export default async function EventCompetitiveSheetsPage({
         )}
         {sheet === "liga" && (
           <CompetitiveDataTable
+            key={active?.id ?? "liga"}
             columns={activeLeagueColumns}
             rows={leagueTableRows}
-            emptyMessage="Todavía no hay partidas de liga aprobadas para calcular esta hoja."
+            emptyMessage={active?"Todavía no hay jugadores asignados a este grupo.":"Todavía no hay partidas de liga aprobadas para calcular esta hoja."}
             searchPlaceholder="Buscar jugador"
           />
         )}
