@@ -1,3 +1,6 @@
+import { localDay } from "@/lib/league-season";
+import Destinations from "./Destinations";
+import { randomUUID } from "crypto";
 import AnarkaFields from "@/components/AnarkaFields";
 import { CompetitiveReportScoringMode, EventRegistrationStatus } from "@prisma/client";
 import Link from "next/link";
@@ -20,6 +23,7 @@ type Params = {
 type SearchParams = {
   error?: string;
   feedback?: string;
+  receipt?: string;
 };
 
 function FeedbackBanner({ searchParams }: { searchParams?: SearchParams }) {
@@ -106,10 +110,14 @@ export default async function SubmitCompetitiveReportPage({
     ? event.registrations.filter((registration) => registration.id !== ownRegistration.id)
     : [];
   const selectableOpponentRegistrations = canManage && defaultPlayerRegistration
-    ? event.registrations.filter((registration) => registration.id !== defaultPlayerRegistration.id)
+    ? event.registrations
     : opponentRegistrations;
   const factionOptions = factionOptionsForGame(event.game?.slug);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
+  const receipt=userId && searchParams?.receipt ? await prisma.competitiveMatchReport.findMany({
+    where:{submissionId:searchParams.receipt,submittedById:userId},
+    select:{id:true,kind:true,fixtureId:true,status:true,rejectionReason:true,event:{select:{title:true,id:true}},approvedMatch:{select:{status:true}}}
+  }):[];
   const scoreHelp = scoringFormatLabel(competitiveSettings.scoringMode);
   const scoreMax = competitiveSettings.scoringMode === CompetitiveReportScoringMode.SUM_20 ? 20 : 100;
 
@@ -139,7 +147,13 @@ export default async function SubmitCompetitiveReportPage({
         </div>
       </header>
 
-      <FeedbackBanner searchParams={searchParams} />
+      {receipt.length?<section className="space-y-2 rounded-xl border border-emerald-500/30 p-4">
+        <h2 className="font-semibold">Resultados enviados</h2>
+        {receipt.map(r=><p key={r.id}>
+          {r.event&&<Link className="text-emerald-300" href={"/eventos/"+buildEventSlug(r.event.id,r.event.title)+"/competitivo"}>{r.event.title}</Link>}
+          {" · "}{r.fixtureId?"Playoff":r.kind==="LEAGUE"?"Liga":"Pachanga"} · {r.approvedMatch?.status==="VOIDED"?"Anulado":{PENDING:"Pendiente de revisión",APPROVED:"Aprobado",REJECTED:"Rechazado",CANCELLED:"Cancelado"}[r.status]} {r.rejectionReason}
+        </p>)}
+      </section>:<FeedbackBanner searchParams={searchParams} />}
 
       {userId == null && (
         <section className="rounded-3xl border border-white/10 bg-black/20 p-6 text-sm text-[var(--muted)]">
@@ -158,20 +172,7 @@ export default async function SubmitCompetitiveReportPage({
           <input type="hidden" name="eventId" value={event.id} />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-xs uppercase tracking-[0.24em] text-[var(--muted)]" htmlFor="kind">
-                Tipo
-              </label>
-              <select
-                id="kind"
-                name="kind"
-                defaultValue="LEAGUE"
-                className="w-full rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/30"
-              >
-                <option value="LEAGUE">Liga</option>
-                <option value="CASUAL">Pachanga</option>
-              </select>
-            </div>
+            <input type="hidden" name="submission" value={randomUUID()} />
             <div className="space-y-2">
               <label className="text-xs uppercase tracking-[0.24em] text-[var(--muted)]" htmlFor="playedAt">
                 Fecha
@@ -361,9 +362,7 @@ export default async function SubmitCompetitiveReportPage({
             />
           </div>
 
-          <p className="rounded-2xl border border-amber-300/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-            Si ya existe una partida de liga aprobada entre ambos jugadores en este evento, tendrás que enviarla como pachanga.
-          </p>
+          <Destinations eventId={event.id} />
 
           <button
             type="submit"

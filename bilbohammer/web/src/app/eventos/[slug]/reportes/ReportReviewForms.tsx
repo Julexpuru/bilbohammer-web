@@ -21,6 +21,7 @@ type Props = {
   eventSlug: string;
   reportId: string;
   approvalBlocked: boolean;
+  playoff?: boolean;
   kind: string;
   playedAt: string;
   roundNumber: number | null;
@@ -67,6 +68,7 @@ export default function ReportReviewForms({
   eventSlug,
   reportId,
   approvalBlocked,
+  playoff,
   kind,
   playedAt,
   roundNumber,
@@ -129,8 +131,8 @@ export default function ReportReviewForms({
                 defaultValue={kind}
                 className="w-full rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/30"
               >
-                <option value="LEAGUE">Liga</option>
-                <option value="CASUAL">Pachanga</option>
+                <option value="LEAGUE">{playoff?"Playoff":"Liga"}</option>
+                {!playoff&&<option value="CASUAL">Pachanga</option>}
               </select>
             </div>
             <div className="space-y-2">
@@ -198,13 +200,13 @@ export default function ReportReviewForms({
                 className="w-full rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/30"
                 placeholder="Puntos"
               />
-              {!anarka && (<select
+              {(!anarka || playoff) && (<select
                 name="firstOutcome"
                 defaultValue={firstOutcome}
                 className="w-full rounded-2xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/30"
               >
                 <option value="WIN">Victoria</option>
-                <option value="DRAW">Empate</option>
+                {!playoff&&<option value="DRAW">Empate</option>}
                 <option value="LOSS">Derrota</option>
               </select>)}
             </div>

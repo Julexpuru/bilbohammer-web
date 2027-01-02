@@ -2,6 +2,10 @@
 
 Registro cronologico breve de trabajo realizado o contexto consolidado.
 
+## 2027-01-02
+
+- BH-039 y BH-040 · Clasificatoria con playoffs y envío a varias ligas desde la web y Telegram guiado. Validación con datos ficticios. La conversión de Anarka requiere confirmación de la organización.
+
 ## 2026-12-30
 
 - BH-033 · Inventario progresivo, custodias e incidencias en la rama `bh-033`. Integración con bajas, reingresos, ficha y Mi perfil. Migraciones probadas sobre BH-032 y validación con datos ficticios. Autorizada la publicación y la incorporación de 37 anotaciones del libro para revisión de Junta. BH-037 sigue separada.

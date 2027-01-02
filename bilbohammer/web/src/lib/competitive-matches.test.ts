@@ -70,6 +70,7 @@ function competitiveMatch(
     status: CompetitiveMatchStatus.APPROVED,
     playedAt: date,
     roundNumber: null,
+    fixtureId: null,
     sourceReportId: null,
     directWtc: false,
     notes: null,
@@ -107,7 +108,7 @@ describe("registro y aprobación de partidas", () => {
     const report = { id: "report", eventId: "event", gameId: null, kind: CompetitiveMatchKind.LEAGUE, status: CompetitiveMatchReportStatus.PENDING, submittedById: 1, playedAt: new Date(), roundNumber: null, notes: null, players: storedPlayers };
     const tx = {
       event: { findUnique: vi.fn().mockResolvedValue(null) },
-      competitiveMatchReport: { create: vi.fn().mockResolvedValue(report), findUnique: vi.fn().mockResolvedValue(report), update: vi.fn().mockResolvedValue({}), findUniqueOrThrow: vi.fn().mockResolvedValue({ ...report, status: CompetitiveMatchReportStatus.APPROVED }) },
+      competitiveMatchReport: { count: vi.fn().mockResolvedValue(0), create: vi.fn().mockResolvedValue(report), findUnique: vi.fn().mockResolvedValue(report), update: vi.fn().mockResolvedValue({}), findUniqueOrThrow: vi.fn().mockResolvedValue({ ...report, status: CompetitiveMatchReportStatus.APPROVED }) },
       competitiveMatch: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn().mockResolvedValue({ id: "match" }) },
     };
     const db = { ...tx, competitiveMatchReport: { ...tx.competitiveMatchReport, count: vi.fn().mockResolvedValue(0) }, $transaction: vi.fn(async (fn) => fn(tx)) } as unknown as PrismaClient;

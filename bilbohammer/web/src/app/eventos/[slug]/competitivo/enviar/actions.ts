@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  CompetitiveMatchKind,
+
   CompetitiveMatchOutcome,
   CompetitiveMatchReportChannel,
   EventRegistrationStatus,
@@ -10,10 +10,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import {
-  createCompetitiveMatchReport,
-  findExistingLeagueMatchForPlayers,
-} from "@/lib/competitive-matches";
+import { choices, submitDestinations } from "@/lib/league-submission";
 import { resolveSessionUserId } from "@/lib/event-registrations";
 import { buildEventSlug } from "@/lib/events/slug";
 import { FACTIONS } from "@/lib/games";
@@ -34,8 +31,13 @@ function readInteger(formData: FormData, key: string) {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
-function parseKind(value: string) {
-  return value === CompetitiveMatchKind.CASUAL ? CompetitiveMatchKind.CASUAL : CompetitiveMatchKind.LEAGUE;
+export async function previewDestinations(eventId:string, ids:string[], day:string) {
+  const session=await auth();
+  const actor=resolveSessionUserId(session);
+  if (!actor || ids.length!==2 || ids[0]===ids[1]) return [];
+  const registrations=await prisma.eventRegistration.findMany({where:{eventId,id:{in:ids},status:{not:"CANCELLED"}}});
+  if (registrations.length!==2) return [];
+  return choices(prisma,eventId,registrations.map(r=>({userId:r.userId,displayName:r.playerName,score:0,outcome:"DRAW",factionLabel:""})),day,actor,await userCanEditEvent(session,eventId));
 }
 
 function parseOutcome(value: string) {
@@ -156,7 +158,7 @@ export async function submitCompetitiveReportAction(formData: FormData) {
     assertKnownFaction(opponentFaction, factionOptions, "el rival");
 
     const roundNumber = readInteger(formData, "roundNumber");
-    const kind = parseKind(readString(formData, "kind"));
+
     const outcome = parseOutcome(readString(formData, "outcome"));
     const players = [
       {
@@ -177,20 +179,23 @@ export async function submitCompetitiveReportAction(formData: FormData) {
       },
     ];
 
-    if (kind === CompetitiveMatchKind.LEAGUE) {
-      const duplicate = await findExistingLeagueMatchForPlayers(event.id, players);
-      if (duplicate) {
-        throw new Error(
-          "Ya existe una partida de liga aprobada entre estos jugadores en este evento. Envía el resultado como pachanga si procede.",
-        );
-      }
-    }
-
-    const autoApprove = shouldApproveOrganizerReport(canManage, userId, players.map((player) => player.userId));
-    await createCompetitiveMatchReport({
+    const ids=[eventId,...formData.getAll("destination").map(String)];
+    if(!readString(formData,"submission")) throw new Error("Recarga el formulario.");
+    if(ids.length>1&&players.some(p=>!p.userId)) throw new Error("Se requieren usuarios vinculados para compartir.");
+    if (ids.length>1 && !players.some(p=>p.userId===userId) && !canManage) throw new Error("Sin permiso.");
+    const targets=await Promise.all(ids.map(async id=>{
+      const manages=id===eventId?canManage:await userCanEditEvent(session,id);
+      if (!manages && !players.some(p=>p.userId===userId)) throw new Error("No puedes registrar partidas de terceros en esa liga.");
+      const scores=["first-","second-"].map(k=>readInteger(formData,k+id)).filter((v): v is number=>v!==null);
+      return {id,scores,type:readString(formData,"type-"+id),winner:readString(formData,"winner-"+id),
+        round:id===eventId?roundNumber:readInteger(formData,"round-"+id),
+        approve:shouldApproveOrganizerReport(manages,userId,players.map(p=>p.userId))};
+    }));
+    const autoApprove=targets.every(t=>t.approve);
+    const reports=await submitDestinations({
       eventId: event.id,
       gameId: event.gameId,
-      kind,
+      submissionId: userId+"-"+readString(formData,"submission").slice(0,64),
       playedAt,
       roundNumber,
       channel: CompetitiveMatchReportChannel.WEB,
@@ -198,10 +203,11 @@ export async function submitCompetitiveReportAction(formData: FormData) {
       notes: readString(formData, "notes").slice(0, 1000),
       directWtc: formData.get("scoreFormat") === "wtc",
       players,
-    }, prisma, autoApprove ? { autoApproveById: userId } : undefined);
+    }, targets, canManage);
 
     revalidatePath(`/eventos/${buildEventSlug(event.id, event.title)}/reportes`);
     revalidatePath(`/eventos/${buildEventSlug(event.id, event.title)}/competitivo`);
+    params.set("receipt",reports[0].submissionId!);
     params.set("feedback", autoApprove ? "approved" : "submitted");
   } catch (error) {
     const message = error instanceof Error ? error.message : "No se pudo enviar el resultado.";

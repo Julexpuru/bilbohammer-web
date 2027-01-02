@@ -107,7 +107,7 @@ function describeSubmittedAt(report: PendingCompetitiveReport) {
 
 function describeLeague(report: PendingCompetitiveReport, fallbackEventTitle: string) {
   const eventLabel = report.event?.title ?? fallbackEventTitle;
-  const kindLabel = kindLabels[report.kind] ?? report.kind;
+  const kindLabel = report.fixtureId ? "Playoff" : kindLabels[report.kind] ?? report.kind;
   const gameLabel = report.game?.name?.trim();
   return [eventLabel, kindLabel, gameLabel].filter(Boolean).join(" · ");
 }
@@ -354,6 +354,7 @@ function ReportCard({
         eventSlug={eventSlug}
         reportId={report.id}
         approvalBlocked={hasLeagueDuplicate || hasSamePlayer}
+        playoff={!!report.fixtureId}
         kind={report.kind}
         playedAt={formatDateInput(report.playedAt)}
         roundNumber={report.roundNumber}
@@ -419,7 +420,7 @@ export default async function EventCompetitiveReportsPage({
     (
       await Promise.all(
         reports.map(async (report) => {
-          if (report.kind !== "LEAGUE") return null;
+          if (report.fixtureId || report.kind !== "LEAGUE") return null;
           const duplicate = await findExistingLeagueMatchForPlayers(event.id, report.players);
           return duplicate ? report.id : null;
         }),

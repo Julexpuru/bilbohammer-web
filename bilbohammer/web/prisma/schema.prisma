@@ -569,6 +569,9 @@ model Event {
   competitiveMatches           CompetitiveMatch[]
   competitiveReports           CompetitiveMatchReport[]
   competitiveSettings          CompetitiveEventSettings?
+  leagueSeason                 LeagueSeason?
+  leagueLinksFrom              LeagueLink[] @relation("LeagueFrom")
+  leagueLinksTo                LeagueLink[] @relation("LeagueTo")
   competitiveSettingsAuditLogs CompetitiveEventSettingsAuditLog[]
   tableBlocks                  TableBlock[]
   narrative                    NarrativeCampaign?
@@ -1273,7 +1276,35 @@ model EventRegistration {
   @@index([userId])
 }
 
+model LeagueLink {
+  fromId String
+  toId String
+  from Event @relation("LeagueFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to Event @relation("LeagueTo", fields: [toId], references: [id], onDelete: Cascade)
+  @@id([fromId, toId])
+}
+
+model LeagueSeason {
+  eventId String @id
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  version Int @default(1)
+  state Json
+  history LeagueRevision[]
+}
+
+model LeagueRevision {
+  eventId String
+  season LeagueSeason @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  version Int
+  actorId Int
+  reason String
+  state Json
+  createdAt DateTime @default(now())
+  @@id([eventId, version])
+}
+
 model CompetitiveMatch {
+  fixtureId String?
   id             String                 @id @default(cuid())
   eventId        String?
   gameId         String?
@@ -1346,6 +1377,9 @@ model CompetitiveMatchAuditLog {
 }
 
 model CompetitiveMatchReport {
+  fixtureId String?
+  submissionId String?
+  @@unique([submissionId, eventId])
   id                  String                        @id @default(cuid())
   eventId             String?
   gameId              String?

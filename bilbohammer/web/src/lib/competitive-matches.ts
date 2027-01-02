@@ -19,9 +19,12 @@ import {
   validatePaladinFormula,
 } from "@/lib/competitive-formulas";
 import {
+  createUserNotification,
   notifyCompetitiveReportPending,
   notifyCompetitiveReportReviewed,
 } from "@/lib/notifications";
+
+import { checkLeague } from "./league-validation";
 
 type CompetitiveDb = PrismaClient;
 
@@ -35,6 +38,8 @@ export type CompetitivePlayerInput = {
 };
 
 export type CreateCompetitiveMatchReportInput = {
+  fixtureId?: string | null;
+  submissionId?: string | null;
   directWtc?: boolean;
   eventId?: string | null;
   gameId?: string | null;
@@ -278,9 +283,13 @@ function validateReportScores(
   players: { score: number; outcome: CompetitiveMatchOutcome }[],
   settings: CompetitiveEventSettingsData | null,
   directWtc = false,
+  fixtureId?: string | null,
 ) {
   validateScoresForMode(players, settings?.scoringMode ?? CompetitiveReportScoringMode.INDIVIDUAL_0_100);
-  if (settings?.anarka) applyAnarkaResult(players, directWtc);
+  if (settings?.anarka) {
+    if (fixtureId) anarkaPoints(players[0].score,players[1].score,directWtc);
+    else applyAnarkaResult(players, directWtc);
+  }
   else if (directWtc) throw new Error("Este evento no admite el selector WTC.");
 }
 
@@ -468,7 +477,7 @@ function serializeMatchForAudit(match: AuditedMatch) {
   };
 }
 
-async function assertReportRateLimit(input: CreateCompetitiveMatchReportInput, db: CompetitiveDb) {
+async function assertReportRateLimit(input: CreateCompetitiveMatchReportInput, db: CompetitiveReadDb) {
   if (!input.submittedById) return;
   const since = new Date(Date.now() - REPORT_RATE_LIMIT_WINDOW_MS);
   const recentCount = await db.competitiveMatchReport.count({
@@ -488,6 +497,14 @@ export async function createCompetitiveMatchReport(
   db: CompetitiveDb = prisma,
   options?: { autoApproveById?: number },
 ) {
+  const report = await db.$transaction(tx => insertReport(input, tx, options?.autoApproveById), {isolationLevel:"Serializable"});
+  if (db === prisma && options?.autoApproveById == null) {
+    await notifyCompetitiveReportPending({ reportId: report.id, actorUserId: input.submittedById ?? null });
+  }
+  return report;
+}
+
+export async function insertReport(input: CreateCompetitiveMatchReportInput, db: Prisma.TransactionClient, autoApproveById?: number) {
   assertValidDate(input.playedAt);
 
   const kind = input.kind ?? CompetitiveMatchKind.CASUAL;
@@ -500,11 +517,18 @@ export async function createCompetitiveMatchReport(
   assertDistinctTwoPlayers(players);
   validateOutcomeConsistency(players);
   const settings = input.eventId ? await getCompetitiveEventSettings(input.eventId, db) : null;
-  validateReportScores(players, settings, input.directWtc);
+  validateReportScores(players, settings, input.directWtc, input.fixtureId);
   await assertReportRateLimit(input, db);
 
-  const createReport = (client: CompetitiveReadDb) => client.competitiveMatchReport.create({
+
+  await checkLeague(db,input.eventId,kind,input.fixtureId,input.playedAt,players,"send");
+  if (kind==="LEAGUE" && !input.fixtureId && await findExistingLeagueMatchForPlayers(input.eventId, players, db)) {
+    throw new Error("Ya existe una partida de liga aprobada. Envía la repetición como pachanga.");
+  }
+  const created = await db.competitiveMatchReport.create({
     data: {
+      fixtureId: input.fixtureId ?? null,
+      submissionId: input.submissionId ?? null,
       eventId: input.eventId ?? null,
       gameId: input.gameId ?? null,
       kind,
@@ -523,19 +547,9 @@ export async function createCompetitiveMatchReport(
     include: { players: true },
   });
 
-  const report = options?.autoApproveById != null
-    ? await db.$transaction(async (tx) => {
-        const created = await createReport(tx);
-        await approveCompetitiveReportInTransaction(created.id, options.autoApproveById!, tx);
-        return tx.competitiveMatchReport.findUniqueOrThrow({ where: { id: created.id }, include: { players: true } });
-      })
-    : await createReport(db);
-
-  if (db === prisma && options?.autoApproveById == null) {
-    await notifyCompetitiveReportPending({ reportId: report.id, actorUserId: input.submittedById ?? null });
-  }
-
-  return report;
+  if (autoApproveById == null) return created;
+  await approveCompetitiveReportInTransaction(created.id, autoApproveById, db);
+  return db.competitiveMatchReport.findUniqueOrThrow({ where: { id: created.id }, include: { players: true } });
 }
 
 export async function findExistingLeagueMatchForPlayers(
@@ -549,6 +563,7 @@ export async function findExistingLeagueMatchForPlayers(
   const matches = await db.competitiveMatch.findMany({
     where: {
       id: excludeMatchId ? { not: excludeMatchId } : undefined,
+      fixtureId: null,
       eventId,
       kind: CompetitiveMatchKind.LEAGUE,
       status: CompetitiveMatchStatus.APPROVED,
@@ -558,6 +573,27 @@ export async function findExistingLeagueMatchForPlayers(
   });
 
   return matches.find((match) => sameTwoPlayerPair(match.players, players)) ?? null;
+}
+
+async function notifySharedChange(reportId:string | null) {
+  if (!reportId) return;
+  const source=await prisma.competitiveMatchReport.findUnique({where:{id:reportId},select:{submissionId:true}});
+  if (!source?.submissionId) return;
+  const others=await prisma.competitiveMatchReport.findMany({
+    where:{submissionId:source.submissionId,id:{not:reportId},status:{in:["APPROVED","PENDING"]}},
+    select:{event:{select:{title:true,id:true,organizers:{select:{userId:true}}}},players:{select:{displayName:true}}}
+  });
+  const {buildEventSlug}=await import("./events/slug");
+  for(const other of others) {
+    const event=other.event;
+    if(!event) continue;
+    await Promise.allSettled(event.organizers.map(o=>createUserNotification({
+      recipientUserId:o.userId,type:"COMPETITIVE_REPORT_PENDING",
+      title:"Revisa una partida compartida",
+      body:"Se ha corregido o anulado el resultado en otra liga. Comprueba en "+event.title+" la partida de "+other.players.map(p=>p.displayName).join(" y ")+".",
+      linkUrl:"/eventos/"+buildEventSlug(event.id,event.title)+"/competitivo"
+    })));
+  }
 }
 
 export async function updatePendingCompetitiveMatchReport(
@@ -571,10 +607,10 @@ export async function updatePendingCompetitiveMatchReport(
   assertDistinctTwoPlayers(players);
   validateOutcomeConsistency(players);
 
-  return db.$transaction(async (tx) => {
+  const updated = await db.$transaction(async (tx) => {
     const report = await tx.competitiveMatchReport.findUnique({
       where: { id: reportId },
-      select: { id: true, eventId: true, status: true },
+      select: { id: true, eventId: true, status: true, fixtureId:true },
     });
 
     if (!report) {
@@ -584,7 +620,8 @@ export async function updatePendingCompetitiveMatchReport(
       throw new Error("Solo se pueden corregir reportes pendientes.");
     }
     const settings = report.eventId ? await getCompetitiveEventSettings(report.eventId, tx) : null;
-    validateReportScores(players, settings, input.directWtc);
+    validateReportScores(players, settings, input.directWtc, report.fixtureId);
+    await checkLeague(tx,report.eventId,input.kind,report.fixtureId,input.playedAt,players,"review");
 
     await tx.competitiveMatchReportPlayer.deleteMany({ where: { reportId: report.id } });
 
@@ -602,7 +639,9 @@ export async function updatePendingCompetitiveMatchReport(
       },
       include: { players: { orderBy: { participantOrder: "asc" } } },
     });
-  });
+  }, {isolationLevel:"Serializable"});
+  if (db===prisma) await notifySharedChange(reportId).catch(()=>undefined);
+  return updated;
 }
 
 async function approveCompetitiveReportInTransaction(
@@ -623,8 +662,9 @@ async function approveCompetitiveReportInTransaction(
     }
     assertDistinctTwoPlayers(report.players);
     const settings = report.eventId ? await getCompetitiveEventSettings(report.eventId, tx) : null;
-    validateReportScores(report.players, settings, report.directWtc);
-    if (report.kind === CompetitiveMatchKind.LEAGUE) {
+    validateReportScores(report.players, settings, report.directWtc, report.fixtureId);
+    await checkLeague(tx,report.eventId,report.kind,report.fixtureId,report.playedAt,report.players,"review");
+    if (!report.fixtureId && report.kind === CompetitiveMatchKind.LEAGUE) {
       const duplicate = await findExistingLeagueMatchForPlayers(report.eventId, report.players, tx);
       if (duplicate) {
         throw new Error(
@@ -642,6 +682,7 @@ async function approveCompetitiveReportInTransaction(
         directWtc: report.directWtc,
         roundNumber: report.roundNumber,
         sourceReportId: report.id,
+        fixtureId: report.fixtureId,
         notes: report.notes,
         createdById: report.submittedById,
         validatedById: reviewerId,
@@ -678,7 +719,7 @@ export async function approveCompetitiveMatchReport(
   reviewerId: number | null,
   db: CompetitiveDb = prisma,
 ) {
-  const match = await db.$transaction((tx) => approveCompetitiveReportInTransaction(reportId, reviewerId, tx));
+  const match = await db.$transaction((tx) => approveCompetitiveReportInTransaction(reportId, reviewerId, tx), {isolationLevel:"Serializable"});
 
   if (db === prisma) {
     await notifyCompetitiveReportReviewed({ reportId, actorUserId: reviewerId, approved: true });
@@ -736,7 +777,7 @@ export async function updateApprovedCompetitiveMatch(
   const players = normalizePlayers(input.players);
   validateOutcomeConsistency(players);
 
-  return db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const match = await tx.competitiveMatch.findUnique({
       where: { id: matchId },
       include: { players: { orderBy: { participantOrder: "asc" } } },
@@ -748,7 +789,13 @@ export async function updateApprovedCompetitiveMatch(
     if (match.status !== CompetitiveMatchStatus.APPROVED) {
       throw new Error("Solo se pueden corregir partidas aprobadas activas.");
     }
-    if (input.kind === CompetitiveMatchKind.LEAGUE) {
+    if (match.kind==="LEAGUE" && input.kind==="CASUAL") {
+      await checkLeague(tx,match.eventId,match.kind,match.fixtureId,match.playedAt,match.players,"void",match.id);
+    } else {
+      await checkLeague(tx,match.eventId,input.kind,match.fixtureId,input.playedAt,players,"edit",match.id);
+    }
+    if (match.fixtureId && input.kind !== "LEAGUE") throw new Error("Anula el cruce antes de cambiar su tipo.");
+    if (!match.fixtureId && input.kind === CompetitiveMatchKind.LEAGUE) {
       const duplicate = await findExistingLeagueMatchForPlayers(match.eventId, players, tx, match.id);
       if (duplicate) {
         throw new Error(
@@ -758,7 +805,7 @@ export async function updateApprovedCompetitiveMatch(
     }
 
     const settings = match.eventId ? await getCompetitiveEventSettings(match.eventId, tx) : null;
-    if (settings?.anarka || input.directWtc) validateReportScores(players, settings, input.directWtc);
+    validateReportScores(players, settings, input.directWtc, match.fixtureId);
     const previousData = serializeMatchForAudit(match);
     await tx.competitiveMatchPlayer.deleteMany({ where: { matchId: match.id } });
 
@@ -787,7 +834,9 @@ export async function updateApprovedCompetitiveMatch(
     });
 
     return updated;
-  });
+  }, {isolationLevel:"Serializable"});
+  if (db===prisma) await notifySharedChange(result.sourceReportId).catch(()=>undefined);
+  return result;
 }
 
 export async function voidApprovedCompetitiveMatch(
@@ -796,7 +845,7 @@ export async function voidApprovedCompetitiveMatch(
   reason: string,
   db: CompetitiveDb = prisma,
 ) {
-  return db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const match = await tx.competitiveMatch.findUnique({
       where: { id: matchId },
       include: { players: { orderBy: { participantOrder: "asc" } } },
@@ -808,6 +857,7 @@ export async function voidApprovedCompetitiveMatch(
     if (match.status !== CompetitiveMatchStatus.APPROVED) {
       throw new Error("Solo se pueden anular partidas aprobadas activas.");
     }
+    await checkLeague(tx,match.eventId,match.kind,match.fixtureId,match.playedAt,match.players,"void",match.id);
 
     const previousData = serializeMatchForAudit(match);
     const updated = await tx.competitiveMatch.update({
@@ -833,7 +883,9 @@ export async function voidApprovedCompetitiveMatch(
     });
 
     return updated;
-  });
+  }, {isolationLevel:"Serializable"});
+  if (db===prisma) await notifySharedChange(result.sourceReportId).catch(()=>undefined);
+  return result;
 }
 
 export async function listPendingCompetitiveMatchReports(eventId?: string, db: CompetitiveDb = prisma) {
@@ -851,7 +903,7 @@ export async function listPendingCompetitiveMatchReports(eventId?: string, db: C
     orderBy: { createdAt: "asc" },
   });
   for (const report of reports) {
-    if (report.event?.format === "AOS_ANARKA_26_27") applyAnarkaResult(report.players, report.directWtc);
+    if (!report.fixtureId && report.event?.format === "AOS_ANARKA_26_27") applyAnarkaResult(report.players, report.directWtc);
   }
   return reports;
 }
@@ -877,7 +929,7 @@ export async function listApprovedCompetitiveMatches(
     orderBy: [{ playedAt: "asc" }, { createdAt: "asc" }],
   });
   for (const match of matches) {
-    if (match.event?.format === "AOS_ANARKA_26_27") applyAnarkaResult(match.players, match.directWtc);
+    if (!match.fixtureId && match.event?.format === "AOS_ANARKA_26_27") applyAnarkaResult(match.players, match.directWtc);
   }
   return matches;
 }
@@ -908,6 +960,7 @@ export function calculateLeagueStandings(
   const rows = new Map<string, Omit<LeagueStandingRow, "position" | "minimumGames">>();
 
   for (const match of matches) {
+    if (match.fixtureId) continue;
     for (const [index, player] of match.players.entries()) {
       const points = anarka ? anarkaPoints(player.score, match.players[1 - index].score, match.directWtc) : null;
       const outcome = points == null ? player.outcome : anarkaOutcome(points);

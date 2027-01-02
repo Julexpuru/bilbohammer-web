@@ -197,7 +197,7 @@ function toMatchRow(match: ApprovedCompetitiveMatchRow, baseHref: string, anarka
     detail: { label: "Ver", href: `${baseHref}/partidas/${match.id}` },
     playedAt: { label: formatDate(match.playedAt), sortValue: match.playedAt.getTime(), tieBreak: match.createdAt.getTime() },
     roundNumber: match.roundNumber ?? null,
-    kind: kindLabel(match.kind),
+    kind: match.fixtureId ? "Playoff" : kindLabel(match.kind),
     player: firstName ? { label: firstName, href: playerMatchesHref(baseHref, firstName) } : "",
     playerFaction: first?.factionLabel ?? null,
     result: displayOutcome(match),
@@ -329,6 +329,7 @@ export default async function EventCompetitiveSheetsPage({
       title: true,
       type: true,
       format: true,
+      leagueSeason: { select: { state: true } },
       game: { select: { name: true, slug: true, legacyEnumKey: true } },
       registrations: {
         where: { status: { not: EventRegistrationStatus.CANCELLED } },
@@ -462,11 +463,15 @@ export default async function EventCompetitiveSheetsPage({
           </div>
         </div>
       </header>
+      {event.type==="LEAGUE" && (canManage || (event.leagueSeason && (event.leagueSeason.state as {phase:string}).phase!=="draft")) &&
+        <Link className="block rounded-2xl border border-emerald-400/30 bg-emerald-900/20 p-5 font-semibold text-emerald-200" href={baseHref+"/liga"}>
+          {event.leagueSeason?"Grupos y playoffs":"Configurar competición"}{canManage?" · Gestión y convivencia":""} →
+        </Link>}
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Jugadores" value={uniquePlayers} />
         <StatCard label="Partidas totales" value={matches.length} />
-        <StatCard label="Partidas de liga" value={matches.filter((match) => match.kind === "LEAGUE").length} />
+        <StatCard label="Partidas de liga" value={matches.filter((match) => match.kind === "LEAGUE" && !match.fixtureId).length} />
         <StatCard label="Líder Liga" value={leagueLeader} />
         {hasPaladin && <StatCard label="Líder Paladín" value={paladinLeader} />}
         <StatCard label="Última actualización" value={lastUpdated} />

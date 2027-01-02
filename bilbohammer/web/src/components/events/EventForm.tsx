@@ -750,6 +750,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
       }
     : null;
   const [currentEventId, setCurrentEventId] = useState<string | null>(initialData?.id ?? null);
+  const [configureLeague, setConfigureLeague] = useState(false);
   const [state, setState] = useState<EventFormState>(() => buildInitialState(initialData));
   const [tagInput, setTagInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -1951,7 +1952,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
       }
       if (eventId && !skipRedirect) {
         const slug = buildEventSlug(eventId, state.title);
-        router.push(`/eventos/${slug}`);
+        router.push(`/eventos/${slug}${configureLeague && state.type === "LEAGUE" ? "/competitivo/liga" : ""}`);
         router.refresh();
       } else if (!skipRedirect && mode === "create") {
         router.push("/eventos");
@@ -2138,6 +2139,7 @@ export default function EventForm({ mode, initialData }: EventFormProps) {
               {getEventFormats(state.type, state.game).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
+          {state.type === "LEAGUE" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={configureLeague} onChange={e=>setConfigureLeague(e.target.checked)} />Configurar grupos, playoffs y convivencia al guardar</label>}
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <label className="grid gap-1">

@@ -163,7 +163,7 @@ export async function GET(request: Request, { params }: RouteParams) {
         return [
           match.playedAt.toISOString().slice(0, 10),
           match.roundNumber,
-          kindLabel(match.kind),
+          match.fixtureId ? "Playoff" : kindLabel(match.kind),
           displayPlayer(first),
           first?.factionLabel,
           resultLabel(match),

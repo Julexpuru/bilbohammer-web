@@ -10,6 +10,8 @@ import {
   Prisma,
 } from "@prisma/client";
 
+import { choices, submitDestinations, type Choice } from "./league-submission";
+import { localDay } from "./league-season";
 import { anarkaPoints, anarkaOutcome, createCompetitiveMatchReport, getCompetitiveEventSettings } from "@/lib/competitive-matches";
 import { extractEventIdFromSlug } from "@/lib/events/slug";
 import { FACTIONS, fallbackGameName } from "@/lib/games";
@@ -75,6 +77,7 @@ type BotStep =
   | "CONFIRM";
 
 type SessionPayload = {
+  destinations?: (Choice & { selected:string; winner?:string })[];
   eventId?: string;
   eventTitle?: string;
   gameId?: string | null;
@@ -578,6 +581,16 @@ async function handleCallbackQuery(callback: TelegramCallbackQuery): Promise<Tel
 
   const payload = parseSessionPayload(session.payload);
 
+  if(session.step==="CONFIRM" && data.startsWith("tg:dest:") && payload.destinations) {
+    const [, , index, type] = data.split(":");
+    const option=payload.destinations[Number(index)];
+    if(option && (option.types.includes(type) || (type==="OFF" && index!=="0"))) {
+      option.selected=type;
+      option.winner=type==="PLAYOFF"?data.split(":")[4]:undefined;
+      await updateSession(session.id,"CONFIRM",payload);
+    }
+    return {...singleMessage(chatId,buildConfirmationText(payload),await buildConfirmationKeyboard(payload)),callbackQueryId:callback.id};
+  }
   if (data === "tg:edit:event") {
     const leagues = await listLeagueOptionsForUser(linked.userId);
     if (leagues.length <= 1) {
@@ -896,6 +909,20 @@ async function continueAfterDate(sessionId: string, chatId: number | string, pay
     cleanPayload.directWtc = Boolean(payload.directWtc && payload.playerScore + payload.rivalScore === 20);
     cleanPayload.outcome = anarkaOutcome(anarkaPoints(payload.playerScore, payload.rivalScore, cleanPayload.directWtc));
   }
+  const date=parsePlayedAt(payload.playedAt);
+  if(date && payload.playerUserId && payload.eventId) {
+    const options=await choices(prisma,payload.eventId,[
+      {userId:payload.playerUserId,displayName:payload.playerName,score:0,outcome:"DRAW",factionLabel:""},
+      {userId:payload.rivalUserId,displayName:payload.rivalName,score:0,outcome:"DRAW",factionLabel:""}
+    ],localDay(date),payload.playerUserId,false);
+    if(options[0]?.id!==payload.eventId) return singleMessage(chatId,"Revisa las inscripciones desde la web.");
+    cleanPayload.destinations=options.map(o=>{
+      const previous=payload.destinations?.find(d=>d.id===o.id);
+      if(previous && (previous.selected==="OFF"||o.types.includes(previous.selected)) && previous.fixture===o.fixture)
+        return {...o,selected:previous.selected,winner:previous.winner};
+      return {...o,selected:o.id!==payload.eventId?"OFF":o.types.includes(payload.kind!)?payload.kind!:o.types[0]};
+    });
+  }
   await updateSession(sessionId, "CONFIRM", cleanPayload);
   return singleMessage(chatId, buildConfirmationText(cleanPayload), await buildConfirmationKeyboard(cleanPayload));
 }
@@ -923,7 +950,10 @@ async function confirmGuidedReport(
       : CompetitiveMatchOutcome.DRAW;
 
   try {
-    const report = await createCompetitiveMatchReport({
+    const selected=payload.destinations?.filter(d=>d.selected!=="OFF");
+    if(session.step!=="CONFIRM"||!selected?.length) return singleMessage(chatId,"Reinicia el envío con /resultado para verificar las ligas.");
+    const [report] = await submitDestinations({
+      submissionId:"telegram-"+session.id,
       eventId: payload.eventId!,
       directWtc: payload.directWtc,
       gameId: payload.gameId ?? null,
@@ -952,14 +982,14 @@ async function confirmGuidedReport(
           fullyPainted: payload.rivalPainted,
         },
       ],
-    });
+    },selected.map(o=>({id:o.id,type:o.selected,winner:o.winner})),false);
 
     await prisma.telegramBotSession.delete({ where: { id: session.id } });
     const [first, second] = report.players;
     return singleMessage(
       chatId,
       [
-        "Reporte recibido.",
+        "Reporte recibido en " + selected.map(o=>o.title).join(", ") + ".",
         "Queda pendiente de revisión por organización.",
         "",
         `${first.displayName} (${first.factionLabel}) ${first.score} - ${second.score} ${second.displayName} (${second.factionLabel})`,
@@ -985,7 +1015,7 @@ function buildConfirmationText(payload: SessionPayload) {
     "Revisa el reporte antes de enviarlo:",
     "",
     `Marco: ${payload.eventTitle}`,
-    `Tipo: ${kindLabel}`,
+    ...(payload.destinations?.map(o=>o.title+" · "+(o.selected==="OFF"?"No enviar":o.selected==="PLAYOFF"?"Playoff · "+(o.winner==="WIN"?"victoria":o.winner==="LOSS"?"derrota":"elige vencedor"):o.selected==="CASUAL"?"Pachanga":"Liga")+(o.warning?"\n"+o.warning:"")+(o.paladin?"\nPaladín también computa pachangas.":""))??[kindLabel]),
     `Fecha: ${payload.playedAt ? formatDateEs(payload.playedAt) : "-"}`,
     `Tú: ${payload.playerName} | ${payload.playerFaction} | ${outcomeLabel} | ${payload.playerScore}`,
     `Rival: ${payload.rivalName} | ${payload.rivalFaction} | ${payload.rivalScore}`,
@@ -1020,6 +1050,13 @@ async function buildConfirmationKeyboard(payload: SessionPayload) {
     }
   }
 
+  payload.destinations?.forEach((o,i)=>{
+    const prefix="tg:dest:"+i+":";
+    const title=o.title.slice(0,22);
+    rows.push([...o.types.filter(t=>t!=="PLAYOFF").map(t=>({text:title+" · "+(t==="LEAGUE"?"Liga":"Pachanga"),data:prefix+t})),
+      ...(i?[{text:"Quitar",data:prefix+"OFF"}]:[])]);
+    if(o.fixture) rows.push([{text:title+" · Gané playoff",data:prefix+"PLAYOFF:WIN"},{text:"Perdí playoff",data:prefix+"PLAYOFF:LOSS"}]);
+  });
   if (payload.playerUserId) {
     const leagues = await listLeagueOptionsForUser(payload.playerUserId);
     if (leagues.length > 1) {

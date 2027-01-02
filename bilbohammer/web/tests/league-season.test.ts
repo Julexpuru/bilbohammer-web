@@ -1,0 +1,247 @@
+import { describe, it, expect, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import {
+  fixtures,
+  seeded,
+  dependsOn,
+  groupAt,
+  localDay,
+  qualifyingError,
+  type Season,
+} from "@/lib/league-season";
+import { prisma } from "@/lib/prisma";
+import { submitDestinations, choices } from "@/lib/league-submission";
+import {
+  approveCompetitiveMatchReport,
+  listLeagueStandings,
+  voidApprovedCompetitiveMatch,
+} from "@/lib/competitive-matches";
+import { manageLeague } from "@/app/eventos/[slug]/competitivo/liga/actions";
+vi.mock("@/auth", () => ({ auth: async () => ({}) }));
+vi.mock("@/lib/event-registrations", () => ({ resolveSessionUserId: () => 1 }));
+vi.mock("@/lib/roles", () => ({ userCanEditEvent: async () => true }));
+vi.mock("@/lib/notifications", () => ({
+  notifyCompetitiveReportPending: async () => {},
+  notifyCompetitiveReportReviewed: async () => {},
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    if (path.includes("?error")) throw Error(decodeURIComponent(path));
+  },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+function season(): Season {
+  return {
+    phase: "open",
+    groups: 2,
+    places: 2,
+    minimum: 1,
+    start: "2020-01-01",
+    end: localDay(),
+    grace: 7,
+    consolation: 0,
+    draws: [],
+    excluded: [],
+    decisions: {},
+    deadlines: {},
+    moves: [
+      { key: "a", group: 1, since: "2020-01-01" },
+      { key: "b", group: 1, since: "2020-01-01" },
+      { key: "a", group: 2, since: "2021-01-01" },
+    ],
+  };
+}
+describe("Cuadros y grupos", () => {
+  it("mantiene los grupos históricos", () => {
+    const s = season();
+    expect(groupAt(s, "a")).toBe(2);
+    expect(qualifyingError(s, ["a", "b"], "2020-02-01")).toBe("");
+    expect(qualifyingError(s, ["a", "b"], "2021-02-01")).toContain("grupo");
+  });
+  it("cruza primeros contra segundos y resuelve las dos finales por separado", () => {
+    const s = season();
+    s.draws = [seeded(["a1", "b1", "a2", "b2"], 2), ["c", "d"]];
+    expect(s.draws[0]).toEqual(["a1", "b2", "b1", "a2"]);
+    const f = fixtures(s, { "0-1-0": "a1", "0-1-1": "a2", "1-1-0": "d" });
+    expect(f[2]).toMatchObject({ a: "a1", b: "a2", winner: "" });
+    expect(f[3].winner).toBe("d");
+    expect(dependsOn(f[2].id, f[0].id)).toBe(true);
+    expect(dependsOn(f[3].id, f[0].id)).toBe(false);
+  });
+  it("concede dos pases en un cuadro de seis sin propagar un pase a la final", () => {
+    const s = season();
+    s.draws = [seeded(["1", "2", "3", "4", "5", "6"], 3)];
+    const f = fixtures(s);
+    expect(f.filter((x) => x.bye).map((g) => g.winner)).toEqual(["1", "2"]);
+    expect(f.filter((x) => x.winner)).toHaveLength(2);
+    for (const game of f.filter((g) => g.round === 1 && !g.bye)) {
+      expect(Number(game.a) % 3).not.toBe(Number(game.b) % 3);
+    }
+  });
+  it("respeta el cambio manual de semifinales al comprobar dependencias", () => {
+    const s = season();
+    s.draws = [["a", "b", "c", "d", "e", "f", "g", "h"]];
+    s.pairings = { "0-2": [0, 2, 1, 3] };
+    const games = fixtures(s, {
+      "0-1-0": "a",
+      "0-1-1": "c",
+      "0-1-2": "e",
+      "0-1-3": "g",
+    });
+    expect(games[4]).toMatchObject({ a: "a", b: "e" });
+    expect(dependsOn("0-2-0", "0-1-2", s)).toBe(true);
+    expect(dependsOn("0-2-1", "0-1-2", s)).toBe(false);
+  });
+});
+
+describe.skipIf(
+  process.env.BH_TEST_LEAGUES !== "1" ||
+    !process.env.DATABASE_URL?.includes(
+      "@127.0.0.1:55391/postgres?schema=testplay",
+    ),
+)("PostgreSQL desechable", () => {
+  it("convierte Anarka, mantiene un 10–10, comparte la revancha y no mezcla las aprobaciones", async () => {
+    const token = randomUUID();
+    const game = await prisma.game.create({
+      data: { slug: token, name: "Test" },
+    });
+    const users = await Promise.all(
+      ["Ana", "Bea"].map((name) =>
+        prisma.user.create({
+          data: { name, email: name + token + "@example.invalid" },
+        }),
+      ),
+    );
+    const create = (format: string) =>
+      prisma.event.create({
+        data: {
+          title: format,
+          format,
+          gameId: game.id,
+          type: "LEAGUE",
+          status: "PUBLISHED",
+          startsAt: new Date("2020-01-01"),
+          endsAt: new Date("2099-01-01"),
+          registrations: {
+            create: users.map((u) => ({ userId: u.id, playerName: u.name! })),
+          },
+        },
+      });
+    const a = await create("AOS_ANARKA_26_27"),
+      b = await create("GENERAL");
+    const command = async (
+      action: string,
+      params: Record<string, string> = {},
+    ) => {
+      const form = new FormData();
+      const record = await prisma.leagueSeason.findUnique({
+        where: { eventId: a.id },
+      });
+      for (const [k, v] of Object.entries({
+        action,
+        eventId: a.id,
+        version: String(record?.version ?? 0),
+        reason: "Prueba",
+        ...params,
+      }))
+        form.set(k, v);
+      await manageLeague(form);
+    };
+    await command("link", { other: b.id });
+    const input = {
+      eventId: a.id,
+      gameId: game.id,
+      playedAt: new Date(),
+      submittedById: users[0].id,
+      submissionId: randomUUID(),
+      players: users.map((u) => ({
+        userId: u.id,
+        displayName: u.name!,
+        outcome: "DRAW" as const,
+        score: 45,
+        factionLabel: "Test",
+      })),
+    };
+    const first = await submitDestinations(
+      input,
+      [
+        { id: a.id, type: "LEAGUE" },
+        { id: b.id, type: "LEAGUE" },
+      ],
+      false,
+    );
+    for (const r of first)
+      await approveCompetitiveMatchReport(r.id, users[1].id);
+    await command("setup", {
+      start: "2020-01-01",
+      end: localDay(),
+      groups: "1",
+      places: "2",
+      minimum: "1",
+      grace: "7",
+      consolation: "0",
+    });
+    await command("open");
+    await command("cut");
+    await command("publish");
+    const options = await choices(
+      prisma,
+      a.id,
+      input.players,
+      localDay(),
+      users[0].id,
+      false,
+    );
+    expect(options.map((o) => o.types)).toEqual([
+      ["PLAYOFF", "CASUAL"],
+      ["CASUAL"],
+    ]);
+    const next = { ...input, submissionId: randomUUID() };
+    await expect(
+      submitDestinations(
+        next,
+        [
+          { id: a.id, type: "PLAYOFF", winner: "LOSS" },
+          { id: b.id, type: "LEAGUE" },
+        ],
+        false,
+      ),
+    ).rejects.toThrow("pachanga");
+    expect(
+      await prisma.competitiveMatchReport.count({
+        where: { submissionId: next.submissionId },
+      }),
+    ).toBe(0);
+    const [play, casual] = await submitDestinations(
+      next,
+      [
+        { id: a.id, type: "PLAYOFF", winner: "LOSS" },
+        { id: b.id, type: "CASUAL" },
+      ],
+      false,
+    );
+    const result = await approveCompetitiveMatchReport(play.id, users[1].id);
+    expect(
+      (
+        await prisma.competitiveMatchReport.findUniqueOrThrow({
+          where: { id: casual.id },
+        })
+      ).status,
+    ).toBe("PENDING");
+    expect(
+      (
+        await prisma.competitiveMatchPlayer.findFirstOrThrow({
+          where: { matchId: result.id, outcome: "WIN" },
+        })
+      ).userId,
+    ).toBe(users[1].id);
+    expect(
+      (await listLeagueStandings(a.id, { anarka: true })).map(
+        (r) => r.leaguePoints,
+      ),
+    ).toEqual([10, 10]);
+    await voidApprovedCompetitiveMatch(result.id, users[0].id, "Corrección");
+    await command("reopen");
+  }, 20000);
+});

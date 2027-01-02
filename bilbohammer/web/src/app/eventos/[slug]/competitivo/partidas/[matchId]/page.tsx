@@ -159,7 +159,7 @@ export default async function CompetitiveMatchDetailPage({
     : [];
 
   const anarka = match.event.format === "AOS_ANARKA_26_27";
-  if (anarka) applyAnarkaResult(match.players, match.directWtc);
+  if (anarka && !match.fixtureId) applyAnarkaResult(match.players, match.directWtc);
   const eventSlug = buildEventSlug(match.event.id, match.event.title);
   const competitiveHref = `/eventos/${eventSlug}/competitivo`;
   const sourceReport = match.sourceReport;
@@ -181,7 +181,7 @@ export default async function CompetitiveMatchDetailPage({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
             <p className="text-xs uppercase tracking-[0.26em] text-[var(--muted)]">
-              {kindLabels[match.kind] ?? match.kind}
+              {match.fixtureId ? "Playoff" : kindLabels[match.kind] ?? match.kind}
               {match.roundNumber != null ? ` · Ronda ${match.roundNumber}` : ""}
               {isVoided ? " · Anulada" : ""}
             </p>
@@ -311,8 +311,8 @@ export default async function CompetitiveMatchDetailPage({
                   defaultValue={match.kind}
                   className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
                 >
-                  <option value="LEAGUE">Liga</option>
-                  <option value="CASUAL">Pachanga</option>
+                  <option value="LEAGUE">{match.fixtureId?"Playoff":"Liga"}</option>
+                  {!match.fixtureId&&<option value="CASUAL">Pachanga</option>}
                 </select>
                 <input
                   name="playedAt"
@@ -355,13 +355,13 @@ export default async function CompetitiveMatchDetailPage({
                     className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
                   />
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {!anarka && (<select
+                    {(!anarka || match.fixtureId) && (<select
                       name="firstOutcome"
                       defaultValue={firstPlayer?.outcome ?? "WIN"}
                       className="rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/40"
                     >
                       <option value="WIN">Victoria</option>
-                      <option value="DRAW">Empate</option>
+                      {!match.fixtureId&&<option value="DRAW">Empate</option>}
                       <option value="LOSS">Derrota</option>
                     </select>)}
                     <input

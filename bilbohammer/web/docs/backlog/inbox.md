@@ -10,6 +10,8 @@ Captura rapida de ideas todavia no refinadas.
 
 ## Entradas
 
+- 2027-01-02 · Convertidas en [BH-039](tasks/BH-039-clasificatoria-playoffs.md) y [BH-040](tasks/BH-040-partidas-varias-ligas.md) las propuestas de ligas con playoffs y envío de partidas a varias ligas.
+
 - 2026-12-30 · Revisar el primer acceso simultáneo a preferencias de notificaciones. En pruebas locales de BH-032 apareció una colisión de clave única en `UserNotificationPreference.userId` desde `/api/me/notifications`.
 - 2026-12-30 · Revisar cómo inicializar bases vacías de pruebas. La cadena histórica de migraciones recrea el tipo `Rol` en `20251126100000_juego_organizado_base`.
 
